@@ -25,7 +25,7 @@ $('#loginForm').addEventListener('submit',async e=>{
     const r=await api('/auth/v1/token?grant_type=password',{method:'POST',data:{email:String(data.get('email')).trim(),password:String(data.get('password'))}});
     if(!r.access_token)throw Error('Acesso não autorizado.');
     access=r.access_token;
-    const allowed=await api('/rest/v1/co_portal_admin?select=singleton',{auth:true});
+    const allowed=await api('/rest/v1/co_portal_admin?select=user_id',{auth:true});
     if(allowed.length!==1){access=null;throw Error('Esta conta não tem acesso à central.')}
     $('#loginForm').reset();
     await loadWorkspace();
