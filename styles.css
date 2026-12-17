@@ -832,3 +832,6 @@ html[data-theme="light"] .discovery-grid article:before{
 }
 [data-theme="dark"] .marketplace-preview-card span{color:#63c7ff!important}
 [data-theme="dark"] .marketplace-preview-card strong{color:#fff!important}
+
+/* Espaço Digital: shared palette while retaining existing product layouts */
+:root{--bg:#0c1015;--bg2:#121a22;--surface:#151c24;--surface2:#202b35;--blue:#62dbed;--blue2:#38b9d1;--purple:#62dbed;--muted:#aeb9c5;--line:rgba(149,177,189,.22)}.topbar{background:#0e1319f7;border-color:#27313b}.button.primary{background:#62dbed;color:#0a2027;box-shadow:none;border-color:#62dbed;border-radius:7px}.button.primary:hover{background:#8de8f2;color:#0a2027}.button.secondary{border-radius:7px}.hero:not(.oyag-public-hero){background:linear-gradient(135deg,#10171e,#151e27)}.eyebrow{color:#62dbed}.brand-mark{box-shadow:none}

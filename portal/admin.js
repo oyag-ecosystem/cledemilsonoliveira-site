@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s);
 const url=window.SITE_CONFIG.supabaseUrl;
 const apiKey=window.SITE_CONFIG.supabasePublishableKey;
 let access=null, contacts=[], tasks=[];
-const labels={geral:'Contato principal',auto_spa:'Auto Spa Oliveira',digital:'Serviços Digitais',oyag:'OYAG Ecosystem',educacao:'Educação e conteúdos',loja:'Top Mais Ofertas',escala_prime:'Escala Prime',primora:'Primora'};
+const labels={geral:'Contato principal',auto_spa:'Auto Spa Oliveira',digital:'Serviços Digitais',oyag:'OYAG Ecosystem',educacao:'Educação e conteúdos',loja:'Top Mais Ofertas',escala_prime:'Açougueiro independente',primora:'Primora'};
 function status(node,msg,ok=false){node.textContent=msg;node.classList.toggle('status-ok',ok)}
 async function api(path,{method='GET',data,auth=false,prefer}={}){
   const headers={apikey:apiKey};
@@ -14,10 +14,10 @@ async function api(path,{method='GET',data,auth=false,prefer}={}){
   if(res.status===401&&auth){endSession('Sua sessão expirou. Entre novamente.');throw Error('Sessão expirada.')}
   if(!res.ok)throw Error('Não foi possível concluir a operação. Verifique seus dados e tente novamente.');
   if(res.status===204)return null;
-  return res.json();
+  const body=await res.text();return body?JSON.parse(body):null;
 }
 function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}
-function endSession(message=''){access=null;contacts=[];tasks=[];$('#workspace').hidden=true;$('#login').hidden=false;$('#contacts').replaceChildren();$('#taskList').replaceChildren();$('#loginForm').reset();status($('#loginStatus'),message)}
+function endSession(message=''){access=null;contacts=[];tasks=[];showPanel('login');$('#passwordForm').reset();$('#recoveryForm').reset();$('#contacts').replaceChildren();$('#taskList').replaceChildren();$('#loginForm').reset();status($('#loginStatus'),message)}
 $('#loginForm').addEventListener('submit',async e=>{
   e.preventDefault();const b=$('#loginButton');b.disabled=true;status($('#loginStatus'),'Verificando acesso...');
   const data=new FormData(e.target);
@@ -25,11 +25,10 @@ $('#loginForm').addEventListener('submit',async e=>{
     const r=await api('/auth/v1/token?grant_type=password',{method:'POST',data:{email:String(data.get('email')).trim(),password:String(data.get('password'))}});
     if(!r.access_token)throw Error('Acesso não autorizado.');
     access=r.access_token;
-    const allowed=await api('/rest/v1/co_portal_admin?select=user_id',{auth:true});
-    if(allowed.length!==1){access=null;throw Error('Esta conta não tem acesso à central.')}
+    await authorizeAdmin();
     $('#loginForm').reset();
     await loadWorkspace();
-    $('#login').hidden=true;$('#workspace').hidden=false;
+    showPanel('workspace');
   }catch(err){endSession(err.message||'Não foi possível entrar.')}finally{b.disabled=false}
 });
 $('#logout').addEventListener('click',async()=>{try{if(access)await api('/auth/v1/logout?scope=local',{method:'POST',auth:true})}catch{}finally{endSession()}});
@@ -38,7 +37,7 @@ function cleanPhone(v){let n=String(v).replace(/\D/g,'');if(n.length===10||n.len
 function validPhone(n){return /^55[1-9]\d[2-9]\d{7,8}$/.test(n)}
 function renderContacts(){
  const c=$('#contacts');c.replaceChildren();
- const order=['geral','auto_spa','digital','oyag','educacao','loja','escala_prime','primora'];
+ const order=['geral','auto_spa','digital','escala_prime','oyag','educacao','loja','primora'];
  for(const row of [...contacts].sort((a,b)=>order.indexOf(a.slug)-order.indexOf(b.slug))){
    const form=el('form',undefined,'contact-row');
    const label=el('label',labels[row.slug]||row.slug);label.htmlFor='contact-'+row.slug;
@@ -66,3 +65,55 @@ function renderTasks(){const list=$('#taskList');list.replaceChildren();$('#task
  remove.addEventListener('click',async()=>{if(!confirm('Excluir esta tarefa?'))return;remove.disabled=true;try{const r=await api('/rest/v1/co_portal_tasks?id=eq.'+encodeURIComponent(t.id),{method:'DELETE',auth:true,prefer:'return=representation'});if(r.length!==1)throw Error('Operação não permitida.');tasks=tasks.filter(x=>x.id!==t.id);renderTasks()}catch(err){status($('#taskStatus'),err.message);remove.disabled=false}});
  item.append(check,copy,remove);list.append(item)}
 }
+
+// Auth: recovery uses PKCE. Only the verifier (not a session/token) is held in
+// localStorage temporarily; the authenticated session is kept in memory.
+const verifierKey='co.portal.recovery.verifier';
+function showPanel(name){for(const id of ['login','recovery','passwordPanel','workspace'])$('#'+id).hidden=id!==name;}
+async function authorizeAdmin(){
+ const rows=await api('/rest/v1/co_portal_admin?select=user_id',{auth:true});
+ if(!Array.isArray(rows)||rows.length!==1){access=null;throw Error('Esta conta não tem acesso à central.')}
+}
+const b64url=bytes=>btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+$('#showRecovery').addEventListener('click',()=>{const email=$('#loginForm').elements.email.value;$('#recoveryForm').elements.email.value=email;status($('#recoveryStatus'),'');showPanel('recovery')});
+$('#backLogin').addEventListener('click',()=>showPanel('login'));
+$('#recoveryForm').addEventListener('submit',async e=>{
+ e.preventDefault();const btn=$('#recoveryButton');btn.disabled=true;status($('#recoveryStatus'),'Enviando solicitação...');
+ try{
+  if(!window.isSecureContext||!crypto.subtle)throw Error('Abra a central pelo endereço HTTPS.');
+  const verifier=b64url(crypto.getRandomValues(new Uint8Array(32)));
+  const challenge=b64url(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))));
+  localStorage.setItem(verifierKey,JSON.stringify({verifier,expires:Date.now()+20*60*1000}));
+  const redirect='https://cledemilsonoliveira.com/gestao/';
+  await api('/auth/v1/recover?redirect_to='+encodeURIComponent(redirect),{method:'POST',data:{email:String(new FormData(e.target).get('email')).trim(),code_challenge:challenge,code_challenge_method:'s256'}});
+  status($('#recoveryStatus'),'Se o e-mail estiver cadastrado, você receberá as instruções. Abra o link neste mesmo navegador e dispositivo.',true);
+ }catch(err){localStorage.removeItem(verifierKey);status($('#recoveryStatus'),err.message||'Não foi possível solicitar a recuperação.')}
+ finally{btn.disabled=false}
+});
+function showPassword(){status($('#passwordStatus'),'');$('#passwordForm').reset();showPanel('passwordPanel');$('#passwordForm').elements.password.focus()}
+$('#changePassword').addEventListener('click',showPassword);
+async function signOut(){try{if(access)await api('/auth/v1/logout?scope=local',{method:'POST',auth:true})}catch{}}
+$('#cancelPassword').addEventListener('click',async()=>{await signOut();endSession()});
+$('#passwordForm').addEventListener('submit',async e=>{
+ e.preventDefault();const btn=$('#passwordButton');const f=new FormData(e.target),password=String(f.get('password')),confirmation=String(f.get('confirm'));
+ if(password.length<12||password!==confirmation){status($('#passwordStatus'),'Use pelo menos 12 caracteres e confirme a mesma senha.');return}
+ btn.disabled=true;status($('#passwordStatus'),'Verificando acesso e salvando...');
+ try{await authorizeAdmin();await api('/auth/v1/user',{method:'PUT',data:{password},auth:true});await signOut();endSession();status($('#loginStatus'),'Senha definida com sucesso. Entre com sua nova senha.',true)}
+ catch(err){status($('#passwordStatus'),err.message||'Não foi possível salvar a senha. Solicite outro link se necessário.')}
+ finally{btn.disabled=false}
+});
+(async function finishRecovery(){
+ const query=new URLSearchParams(location.search),fragment=new URLSearchParams(location.hash.slice(1));
+ const code=query.get('code');
+ const hasAuthParams=code||query.has('error')||fragment.has('error')||fragment.has('access_token')||fragment.has('refresh_token');
+ if(!hasAuthParams)return;
+ history.replaceState(null,'',location.pathname);
+ try{
+  const saved=JSON.parse(localStorage.getItem(verifierKey)||'null');localStorage.removeItem(verifierKey);const verifier=saved&&saved.expires>Date.now()?saved.verifier:null;
+  if(!code||!verifier)throw Error('Link inválido ou expirado. Solicite outro link neste navegador.');
+  status($('#loginStatus'),'Validando o link de recuperação...');
+  const session=await api('/auth/v1/token?grant_type=pkce',{method:'POST',data:{auth_code:code,code_verifier:verifier}});
+  if(!session?.access_token)throw Error('Link inválido ou expirado.');
+  access=session.access_token;await authorizeAdmin();showPassword();
+ }catch(err){endSession(err.message||'Não foi possível validar o link.')}
+})();
