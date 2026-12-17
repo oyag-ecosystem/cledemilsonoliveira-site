@@ -42,7 +42,7 @@ async function api(path,{method='GET',data,auth=false,prefer}={}){
   const body=await res.text();return body?JSON.parse(body):null;
 }
 function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}
-function endSession(message=''){access=null;contacts=[];tasks=[];showPanel('login');$('#passwordForm').reset();$('#recoveryForm').reset();$('#contacts').replaceChildren();$('#taskList').replaceChildren();$('#loginForm').reset();status($('#loginStatus'),message)}
+function endSession(message=''){access=null;if(typeof clearBusiness==='function')clearBusiness();contacts=[];tasks=[];showPanel('login');$('#passwordForm').reset();$('#recoveryForm').reset();$('#contacts').replaceChildren();$('#taskList').replaceChildren();$('#loginForm').reset();status($('#loginStatus'),message)}
 $('#loginForm').addEventListener('submit',async e=>{
   e.preventDefault();const b=$('#loginButton');b.disabled=true;status($('#loginStatus'),'Verificando acesso...');
   const data=new FormData(e.target);hidePasswordFields();
@@ -53,7 +53,7 @@ $('#loginForm').addEventListener('submit',async e=>{
     await authorizeAdmin();
     $('#loginForm').reset();
     await loadWorkspace();
-    showPanel('workspace');
+    showPanel('workspace');if(typeof routeBusiness==='function')routeBusiness();
   }catch(err){endSession(err.message||'Não foi possível entrar.')}finally{b.disabled=false}
 });
 $('#logout').addEventListener('click',async()=>{try{if(access)await api('/auth/v1/logout?scope=local',{method:'POST',auth:true})}catch{}finally{endSession()}});
