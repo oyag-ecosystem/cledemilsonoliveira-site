@@ -14,3 +14,6 @@
 
 /* Keep both letters inside the mark at every viewport width. */
 .brand-mark{display:flex;align-items:center;justify-content:center;flex-direction:row;gap:0;padding:0;letter-spacing:-1px;line-height:1;font-style:normal;white-space:nowrap}.brand-mark b{display:inline;line-height:1;font-style:normal}
+
+/* Controls for password visibility, isolated to the management login. */
+.portal-admin .password-control{display:flex;align-items:stretch;gap:7px;min-width:0}.portal-admin .password-control input{flex:1 1 0;min-width:0}.portal-admin .password-toggle{font:600 12px/1.2 "Segoe UI",system-ui,sans-serif;color:#99e4f0;border:1px solid #41515f;border-radius:8px;background:#1d303c;padding:0 13px;white-space:nowrap;cursor:pointer;min-height:44px}.portal-admin .password-toggle:hover{background:#294653;border-color:#62dbed}.portal-admin .password-toggle:focus-visible{outline:2px solid #62dbed;outline-offset:2px}.portal-admin .password-toggle[aria-pressed="true"]{background:#264c58;color:#e4f9fd}.portal-admin .password-field{min-width:0}

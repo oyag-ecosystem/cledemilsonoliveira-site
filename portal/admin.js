@@ -5,6 +5,25 @@ const apiKey=window.SITE_CONFIG.supabasePublishableKey;
 let access=null, contacts=[], tasks=[];
 const labels={geral:'Contato principal',auto_spa:'Auto Spa Oliveira',digital:'Serviços Digitais',oyag:'OYAG Ecosystem',educacao:'Educação e conteúdos',loja:'Top Mais Ofertas',escala_prime:'Açougueiro independente',primora:'Primora'};
 function status(node,msg,ok=false){node.textContent=msg;node.classList.toggle('status-ok',ok)}
+// Map safe Auth error codes to useful messages, never echo passwords or raw provider details.
+function authError(code,statusCode){
+ const messages={
+  same_password:'Essa senha já está cadastrada. Escolha outra senha ou volte à tela de entrada e use a senha atual.',
+  weak_password:'A senha não atende às regras de segurança do Supabase. Escolha uma senha mais forte e exclusiva.',
+  invalid_credentials:'E-mail ou senha incorretos.',
+  email_not_confirmed:'Confirme seu e-mail antes de entrar.',
+  reauthentication_needed:'Solicite um novo link de recuperação para confirmar sua sessão.',
+  reauthentication_not_valid:'Não foi possível confirmar sua sessão. Solicite outro link.',
+  otp_expired:'O link expirou. Solicite outro link de recuperação.',
+  flow_state_not_found:'O link é inválido ou já foi utilizado. Solicite outro link neste navegador.',
+  flow_state_expired:'A sessão de recuperação expirou. Solicite outro link.',
+  over_email_send_rate_limit:'Aguarde alguns minutos antes de solicitar outro e-mail.',
+  over_request_rate_limit:'Muitas tentativas. Aguarde alguns minutos e tente novamente.'
+ };
+ if(Object.prototype.hasOwnProperty.call(messages,code))return messages[code];
+ if(statusCode===429)return 'Muitas tentativas. Aguarde alguns minutos e tente novamente.';
+ return 'Não foi possível concluir a operação. Verifique seus dados e tente novamente.';
+}
 async function api(path,{method='GET',data,auth=false,prefer}={}){
   const headers={apikey:apiKey};
   if(auth){if(!access)throw Error('Entre novamente.');headers.Authorization='Bearer '+access}
@@ -12,7 +31,13 @@ async function api(path,{method='GET',data,auth=false,prefer}={}){
   if(prefer)headers.Prefer=prefer;
   const res=await fetch(url+path,{method,headers,body:data===undefined?undefined:JSON.stringify(data),cache:'no-store'});
   if(res.status===401&&auth){endSession('Sua sessão expirou. Entre novamente.');throw Error('Sessão expirada.')}
-  if(!res.ok)throw Error('Não foi possível concluir a operação. Verifique seus dados e tente novamente.');
+  if(!res.ok){
+    if(path.startsWith('/auth/v1/')){
+      const error=await res.json().catch(()=>({}));
+      throw Error(authError(error?.error_code||error?.code,res.status));
+    }
+    throw Error('Não foi possível concluir a operação. Verifique seus dados e tente novamente.');
+  }
   if(res.status===204)return null;
   const body=await res.text();return body?JSON.parse(body):null;
 }
@@ -20,7 +45,7 @@ function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefine
 function endSession(message=''){access=null;contacts=[];tasks=[];showPanel('login');$('#passwordForm').reset();$('#recoveryForm').reset();$('#contacts').replaceChildren();$('#taskList').replaceChildren();$('#loginForm').reset();status($('#loginStatus'),message)}
 $('#loginForm').addEventListener('submit',async e=>{
   e.preventDefault();const b=$('#loginButton');b.disabled=true;status($('#loginStatus'),'Verificando acesso...');
-  const data=new FormData(e.target);
+  const data=new FormData(e.target);hidePasswordFields();
   try{
     const r=await api('/auth/v1/token?grant_type=password',{method:'POST',data:{email:String(data.get('email')).trim(),password:String(data.get('password'))}});
     if(!r.access_token)throw Error('Acesso não autorizado.');
@@ -69,7 +94,20 @@ function renderTasks(){const list=$('#taskList');list.replaceChildren();$('#task
 // Auth: recovery uses PKCE. Only the verifier (not a session/token) is held in
 // localStorage temporarily; the authenticated session is kept in memory.
 const verifierKey='co.portal.recovery.verifier';
-function showPanel(name){for(const id of ['login','recovery','passwordPanel','workspace'])$('#'+id).hidden=id!==name;}
+// Password visibility is local to the current form, hidden by default and reset on navigation.
+function setPasswordVisibility(button,visible){
+ const input=document.getElementById(button.dataset.passwordToggle);
+ if(!input)return;
+ input.type=visible?'text':'password';
+ button.textContent=visible?'Ocultar':'Mostrar';
+ button.setAttribute('aria-pressed',String(visible));
+ const labels={loginPassword:'senha de acesso',newPassword:'nova senha',confirmPassword:'confirmação da senha'};
+ button.setAttribute('aria-label',(visible?'Ocultar ':'Mostrar ')+(labels[input.id]||'senha'));
+}
+function hidePasswordFields(){document.querySelectorAll('[data-password-toggle]').forEach(button=>setPasswordVisibility(button,false))}
+document.querySelectorAll('[data-password-toggle]').forEach(button=>button.addEventListener('click',()=>setPasswordVisibility(button,button.getAttribute('aria-pressed')!=='true')));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hidePasswordFields()});
+function showPanel(name){hidePasswordFields();for(const id of ['login','recovery','passwordPanel','workspace'])$('#'+id).hidden=id!==name;}
 async function authorizeAdmin(){
  const rows=await api('/rest/v1/co_portal_admin?select=user_id',{auth:true});
  if(!Array.isArray(rows)||rows.length!==1){access=null;throw Error('Esta conta não tem acesso à central.')}
@@ -96,8 +134,8 @@ async function signOut(){try{if(access)await api('/auth/v1/logout?scope=local',{
 $('#cancelPassword').addEventListener('click',async()=>{await signOut();endSession()});
 $('#passwordForm').addEventListener('submit',async e=>{
  e.preventDefault();const btn=$('#passwordButton');const f=new FormData(e.target),password=String(f.get('password')),confirmation=String(f.get('confirm'));
- if(password.length<12||password!==confirmation){status($('#passwordStatus'),'Use pelo menos 12 caracteres e confirme a mesma senha.');return}
- btn.disabled=true;status($('#passwordStatus'),'Verificando acesso e salvando...');
+ if(password.length<8||password!==confirmation){status($('#passwordStatus'),'Use pelo menos 8 caracteres e confirme a mesma senha.');return}
+ hidePasswordFields();btn.disabled=true;status($('#passwordStatus'),'Verificando acesso e salvando...');
  try{await authorizeAdmin();await api('/auth/v1/user',{method:'PUT',data:{password},auth:true});await signOut();endSession();status($('#loginStatus'),'Senha definida com sucesso. Entre com sua nova senha.',true)}
  catch(err){status($('#passwordStatus'),err.message||'Não foi possível salvar a senha. Solicite outro link se necessário.')}
  finally{btn.disabled=false}
