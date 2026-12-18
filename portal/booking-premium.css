@@ -92,3 +92,24 @@
  .booking-total-row .agenda-total{font-size:32px}
 }
 @media(prefers-reduced-motion:reduce){.booking-service-option{transition:none}}
+
+/* A real, time-limited optional order bump; no preselection. */
+.headlight-offer{margin:0 0 16px;padding:14px;border:1px solid #b88e4c;border-radius:12px;background:linear-gradient(140deg,#30271a,#202831 65%);box-shadow:0 7px 24px #0002}
+.headlight-offer-top{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap;margin-bottom:10px}
+.headlight-tag{font-size:10px;font-weight:750;color:#f4ce88;line-height:1.3;text-transform:uppercase;letter-spacing:.25px}
+.headlight-clock{font-size:14px;font-weight:800;color:#ffdb95;font-variant-numeric:tabular-nums;letter-spacing:.3px;padding:3px 8px;border:1px solid #ae8444;border-radius:6px;background:#2c2419}
+.headlight-offer h3{margin:0 0 6px;font-size:17px;line-height:1.25;color:#f9efdc;letter-spacing:-.02em}
+.headlight-offer>p{font-size:12px;line-height:1.5;margin:0 0 9px;color:#cdd5db}
+.headlight-prices{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 9px;margin-bottom:11px}
+.headlight-prices del{font-size:13px;color:#b2bac2}
+.headlight-prices strong{font-size:23px;line-height:1.05;color:#ffd58b;letter-spacing:-.045em;white-space:nowrap}
+.headlight-prices span{display:inline-flex;align-items:center;font-size:10px;padding:3px 6px;border-radius:4px;background:#2d4438;color:#9de4b9;font-weight:750;white-space:nowrap}
+.headlight-choice{display:flex;gap:9px;align-items:flex-start;min-height:42px;padding:9px;background:#1a2430;border:1px solid #5e5238;border-radius:7px;cursor:pointer;color:#f3f5f7;font-size:12px;font-weight:650;line-height:1.35}
+.headlight-choice:has(input:checked){border-color:#eac16d;background:#3a3326}
+.headlight-choice input{flex:none;accent-color:#eac16d;width:17px;height:17px;margin:0}
+.headlight-offer .headlight-note{font-size:11px;margin:8px 0 0;color:#e8c997}
+.headlight-expired{border-color:#52616c;background:#202831}
+.headlight-expired .headlight-clock,.headlight-expired .headlight-note{color:#bbc5ce;border-color:#65717c}
+.headlight-expired .headlight-choice{opacity:.6;cursor:default}
+.booking-addon-line{font-size:12px;color:#f0d294;font-weight:650;margin-top:8px}
+@media(min-width:851px) and (max-height:900px){.agenda-booking-page .agenda-summary:has(.headlight-offer:not([hidden])){position:static}}

@@ -12,12 +12,13 @@ async function call(action,data={}){
 }
 let services=[],today='',selected=[],attempt=null,attemptSig='',busy=false;
 const catalog=new Map(),cardNodes=new Map();
+let offerMeta=null,offerQuoteId=null,offerDeadline=0,offerAvailable=false,offerLoaded=false,offerLoading=false,offerTimer=null;
 const form=$('publicBooking'),service=$('bookingService'),dates=$('bookingDates'),error=$('bookingError'),params=new URLSearchParams(location.search);
 const svc=()=>services.find(s=>s.id===service.value);
 function storageGet(){try{return JSON.parse(sessionStorage.getItem('aspa-booking')||'null')}catch{return null}}
 function storageSet(v){try{sessionStorage.setItem('aspa-booking',JSON.stringify(v))}catch{}}
 function storageClear(){try{sessionStorage.removeItem('aspa-booking')}catch{}}
-function safeLink(v){try{const u=new URL(v);if(u.protocol==='https:'&&u.hostname.endsWith('.infinitepay.io')&&!u.username&&!u.password)return u.href}catch{}return null}
+function safeLink(v){try{const u=new URL(v);if(u.protocol==='https:'&&(u.hostname.endsWith('.infinitepay.io')||u.hostname==='checkout.infinitepay.com.br')&&!u.username&&!u.password)return u.href}catch{}return null}
 // Service media and descriptions come from the same published catalogue managed in the Central.
 function syncServiceCards(){
  const s=svc();
@@ -58,8 +59,44 @@ async function loadCatalogue(){
   syncServiceCards();
  }catch{}
 }
+function quoteSession(){
+ try{const previous=sessionStorage.getItem('aspa-headlight-offer');if(previous&&/^[0-9a-f-]{36}$/i.test(previous))return previous;const id=crypto.randomUUID();sessionStorage.setItem('aspa-headlight-offer',id);return id}catch{return crypto.randomUUID()}
+}
+function eligibleOffer(){return !!offerMeta&&svc()?.id===offerMeta.service_id&&svc()?.visits===1}
+function selectedAddOn(){return eligibleOffer()&&offerAvailable&&$('headlightCheck').checked}
+function addonAmount(){return selectedAddOn()?Number(offerMeta.price_cents):0}
+function updateOfferClock(){
+ if(!offerLoaded)return;
+ const left=Math.max(0,Math.ceil((offerDeadline-performance.now())/1000)),clock=$('headlightCountdown'),check=$('headlightCheck');
+ clock.textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');
+ if(!left&&!busy){
+  const had=check.checked;offerAvailable=false;check.checked=false;check.disabled=true;$('headlightOffer').classList.add('headlight-expired');
+  $('headlightOfferNote').textContent=had?'O prazo terminou e o adicional foi removido do total.':'Oferta encerrada nesta reserva. Continue com a limpeza avulsa.';
+  if(had)updateSummary();clearInterval(offerTimer);offerTimer=null;
+ }
+}
+async function syncOffer(){
+ const box=$('headlightOffer'),check=$('headlightCheck');
+ if(!eligibleOffer()){box.hidden=true;check.checked=false;updateSummary();return}
+ if(!offerLoaded&&!offerLoading){
+  offerLoading=true;offerQuoteId=offerQuoteId||quoteSession();const start=performance.now();
+  try{
+   const q=await call('bump_offer',{quote_id:offerQuoteId,service_id:offerMeta.service_id});
+   offerDeadline=performance.now()+Math.max(0,Date.parse(q.expires_at)-Date.parse(q.server_now)-(performance.now()-start));
+   offerLoaded=true;offerAvailable=Boolean(q.available)&&offerDeadline>performance.now();
+   $('headlightNormal').textContent=money(offerMeta.normal_cents);$('headlightPrice').textContent=money(offerMeta.price_cents);
+   $('headlightSaving').textContent='Economize '+money(offerMeta.normal_cents-offerMeta.price_cents);
+   if(!offerAvailable)offerDeadline=performance.now();
+   check.disabled=!offerAvailable;updateOfferClock();
+   if(offerAvailable&&!offerTimer)offerTimer=setInterval(updateOfferClock,1000);
+  }catch{box.hidden=true;offerLoading=false;return}
+  offerLoading=false;
+ }
+ if(offerLoaded){box.hidden=!eligibleOffer();check.disabled=!offerAvailable;updateOfferClock()}
+}
+$('headlightCheck').addEventListener('change',()=>{updateOfferClock();updateSummary()});
 function updateSummary(){
- const s=svc();$('summaryService').textContent=s?.title||'Selecione um serviço';$('summaryPrice').textContent=s?money(s.price_cents):'—';
+ const s=svc();$('summaryService').textContent=s?.title||'Selecione um serviço';$('summaryPrice').textContent=s?money(Number(s.price_cents)+addonAmount()):'—';const line=$('summaryAddon');line.hidden=!selectedAddOn();line.textContent=selectedAddOn()?'Polimento de faróis + '+money(addonAmount()):'';
  const chosen=selected.filter(v=>v.day&&Number.isInteger(v.slot));$('summaryDates').replaceChildren(...(chosen.length?chosen.map(v=>el('p',fmt(v.day)+' · '+times[v.slot],'agenda-summary-date')):[el('p','Selecione a data e o horário.','booking-summary-placeholder')]));
 }
 function showError(m){error.textContent=m||''}
@@ -103,12 +140,13 @@ async function verifyReturn(){
 }
 $('retryVerify').addEventListener('click',verifyReturn);
 $('checkReservation').addEventListener('click',check);
-service.addEventListener('change',()=>{showError('');syncServiceCards();drawDates()});
+service.addEventListener('change',()=>{showError('');syncServiceCards();drawDates();syncOffer()});
 form.addEventListener('submit',async e=>{
  e.preventDefault();if(busy)return;const s=svc();if(!s)return;
  if(selected.length!==s.visits||selected.some(x=>!x.day||!Number.isInteger(x.slot))){showError('Selecione todos os dias e horários.');return}
  if(new Set(selected.map(x=>x.day)).size!==s.visits){showError('Escolha dias diferentes para o pacote.');return}
- const f=new FormData(form),data={service_id:s.id,expected_cents:Number(s.price_cents),slots:selected,customer_name:String(f.get('customer_name')).trim(),phone:String(f.get('phone')),vehicle:String(f.get('vehicle')).trim()};
+ if($('headlightCheck').checked&&(!offerAvailable||offerDeadline<=performance.now())){updateOfferClock();showError('O prazo da oferta de faróis terminou. Confira o novo total antes de continuar.');return}
+ const useAddon=selectedAddOn();const f=new FormData(form),data={service_id:s.id,expected_cents:Number(s.price_cents)+addonAmount(),headlight_addon:useAddon,quote_id:useAddon?offerQuoteId:null,slots:selected,customer_name:String(f.get('customer_name')).trim(),phone:String(f.get('phone')),vehicle:String(f.get('vehicle')).trim()};
  const sig=JSON.stringify(data);
  if(attempt&&attemptSig!==sig){showError('Já existe uma tentativa de reserva. Consulte seu status antes de criar outra.');return}
  if(!attempt)attempt={id:crypto.randomUUID(),token:crypto.randomUUID()};attemptSig=sig;
@@ -119,11 +157,11 @@ form.addEventListener('submit',async e=>{
 async function init(){
  if(params.has('retorno')){await verifyReturn();return}
  try{
-  const c=await call('config');today=c.today;services=c.services.filter(s=>s.online);
+  const c=await call('config');today=c.today;services=c.services.filter(s=>s.online);offerMeta=c.headlight_offer||null;
   if(!c.enabled||!services.length){$('agendaUnavailable').querySelector('h2').textContent='Agendamento online temporariamente indisponível';$('agendaUnavailable').querySelector('p').textContent='Você pode consultar horários diretamente pelo WhatsApp.';return}
   service.replaceChildren(...services.map(s=>{const o=el('option',s.title+' · '+money(s.price_cents));o.value=s.id;return o}));
   const pre=params.get('servico');if(services.some(s=>s.id===pre))service.value=pre;
-  $('agendaUnavailable').hidden=true;form.hidden=false;renderServiceCards();drawDates();loadCatalogue();
+  $('agendaUnavailable').hidden=true;form.hidden=false;renderServiceCards();drawDates();loadCatalogue();syncOffer();
   if(storageGet()){attempt=storageGet();$('checkReservation').hidden=false;showError('Você tem uma tentativa anterior. Consulte a reserva antes de continuar.');}
  }catch(e){$('agendaUnavailable').querySelector('h2').textContent='Não foi possível consultar a agenda';$('agendaUnavailable').querySelector('p').textContent='Fale pelo WhatsApp para consultar os horários disponíveis.'}
 }

@@ -19,7 +19,7 @@ function clearAgenda(){
  if(ag('agendaActionDialog')?.open)ag('agendaActionDialog').close();
 }
 function agendaButtons(items){const row=el('div',undefined,'record-actions');items.forEach(([label,fn,cls])=>row.append(buttonFor(label,fn,cls||'btn small')));return row}
-function agendaOrderDetails(o){return [o.customer_name,o.vehicle,o.phone?'WhatsApp: +'+o.phone:'',o.service_title+' · '+money(o.amount_cents),(o.source==='online'?'Online':'Presencial')+' · '+aspaPaymentNames[o.payment_state]].filter(Boolean)}
+function agendaOrderDetails(o){return [o.customer_name,o.vehicle,o.phone?'WhatsApp: +'+o.phone:'',o.service_title+' · '+money(o.amount_cents),Number(o.headlight_addon_cents)>0?'Adicional: Polimento de faróis · '+money(o.headlight_addon_cents):'',(o.source==='online'?'Online':'Presencial')+' · '+aspaPaymentNames[o.payment_state]].filter(Boolean)}
 function agendaOptions(select,values){select.replaceChildren(...values.map(([value,label])=>{const o=el('option',label);o.value=value;return o}))}
 function agLabeled(type,name,label,value,opts){
  const l=el('label',label,'form-field');let input;
@@ -91,7 +91,7 @@ function renderTimeline(data){
  ag('agendaMetrics').replaceChildren(...[['Livres',free],['Reservados',reserved],['Aguardando pagamento',held],['Concluídos',done]].map(([label,n])=>{const card=el('div',undefined,'metric-card');card.append(el('span',label),el('strong',String(n)));return card}));
 }
 function renderOrders(rows,target,review){target.replaceChildren();if(!rows.length){target.append(el('p','Nenhum pedido nesta situação.','muted'));return}
- rows.forEach(o=>{const card=el('article',undefined,'manager-record'),copy=el('div',undefined,'record-copy');copy.append(el('h3',o.customer_name+' · '+o.service_title),el('p',money(o.amount_cents)+' · '+aspaStateNames[o.state]+' · '+aspaPaymentNames[o.payment_state],'record-subtitle'),el('p',o.vehicle+' · +'+o.phone),el('p','Pedido: '+o.id,'agenda-help'));
+ rows.forEach(o=>{const card=el('article',undefined,'manager-record'),copy=el('div',undefined,'record-copy');copy.append(el('h3',o.customer_name+' · '+o.service_title),el('p',money(o.amount_cents)+' · '+aspaStateNames[o.state]+' · '+aspaPaymentNames[o.payment_state],'record-subtitle'),el('p',o.vehicle+' · +'+o.phone),el('p','Pedido: '+o.id,'agenda-help'));if(Number(o.headlight_addon_cents)>0)copy.append(el('p','Adicional: Polimento de faróis · '+money(o.headlight_addon_cents),'agenda-help'));
  const actions=review?[...(o.state==='review'?[['Remarcar sem cobrar novamente',()=>recoverOrder(o),'btn small primary']]:[]),['Registrar estorno realizado',()=>refundOrder(o)]]:[['Conferir pagamento',()=>verifyOrder(o),'btn small']];
  card.append(copy,agendaButtons(actions));target.append(card)})
 }

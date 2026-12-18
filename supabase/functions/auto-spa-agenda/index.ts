@@ -33,7 +33,7 @@ const phone=(v:unknown)=>{let s=String(v||"").replace(/\D/g,"");if(s.length===10
 function checkoutUrl(value:unknown){
  if(typeof value!=="string")throw new ApiError("A InfinitePay não devolveu um checkout válido.",502);
  const u=new URL(value);
- if(u.protocol!=="https:"||!u.hostname.endsWith(".infinitepay.io")||u.username||u.password)throw new ApiError("Checkout indisponível.",502);
+ if(u.protocol!=="https:"||!(u.hostname.endsWith(".infinitepay.io")||u.hostname==="checkout.infinitepay.com.br")||u.username||u.password)throw new ApiError("Checkout indisponível.",502);
  return u.href;
 }
 async function pay(path:string,data:Record<string,unknown>){
@@ -82,6 +82,10 @@ Deno.serve(async req=>{
   if(action==="config"){
    const d=await rpc("config");return send({...d,enabled:d.enabled&&payReady()});
   }
+  if(action==="bump_offer"){
+   if(!payReady()||!uuid(body.quote_id)||!uuid(body.service_id))throw new ApiError("Oferta indisponível.");
+   return send(await rpc("bump_offer",{quote_id:body.quote_id,service_id:body.service_id,fingerprint:await fingerprint(req)}));
+  }
   if(action==="slots")return send(await rpc("slots",{day:body.day}));
   if(action==="status"){
    if(!uuid(body.id)||!uuid(body.token))throw new ApiError("Reserva não encontrada.",404);
@@ -91,13 +95,17 @@ Deno.serve(async req=>{
   if(action==="reserve"){
    if(!payReady())throw new ApiError("Agenda online temporariamente indisponível. Entre em contato pelo WhatsApp.",503);
    if(!uuid(body.id)||!uuid(body.token)||!uuid(body.service_id)||!Number.isSafeInteger(body.expected_cents))throw new ApiError("Confira o serviço e os horários.");
-   const data={id:body.id,token:body.token,service_id:body.service_id,expected_cents:body.expected_cents,slots:body.slots,customer_name:body.customer_name,phone:phone(body.phone),vehicle:body.vehicle,fingerprint:await fingerprint(req)};
+   if(body.headlight_addon===true&&!uuid(body.quote_id))throw new ApiError("Oferta indisponível.");
+   const data={id:body.id,token:body.token,service_id:body.service_id,expected_cents:body.expected_cents,headlight_addon:body.headlight_addon===true,quote_id:body.headlight_addon===true?body.quote_id:null,slots:body.slots,customer_name:body.customer_name,phone:phone(body.phone),vehicle:body.vehicle,fingerprint:await fingerprint(req)};
    const r=await rpc("reserve",data),o=r.order;
    if(o.state!=="hold"||new Date(o.checkout_expires).getTime()<=Date.now())throw new ApiError("Esta reserva expirou. Escolha outro horário.",409);
    if(o.checkout_url)return send({id:o.id,expires:o.checkout_expires,url:checkoutUrl(o.checkout_url)});
    if(!r.created)throw new ApiError("A cobrança está sendo preparada. Confira o status da reserva antes de tentar novamente.",409);
    // No name, phone or vehicle data transmitted to the operator; checkout collects its own details.
-   const p=await pay("/links",{order_nsu:o.id,items:[{quantity:1,price:Number(o.amount_cents),description:"Auto Spa Oliveira - "+o.service_title}],redirect_url:canonical+"/auto-spa/agendar/?retorno=1",webhook_url:base+"/functions/v1/auto-spa-agenda/webhook?token="+o.token,options:{single_payment:true,valid_until:o.checkout_expires,require_delivery_address:false,payment_methods_enabled:["pix","credit_card"]}});
+   const bump=Number(o.headlight_addon_cents||0);
+   const items=[{quantity:1,price:Number(o.amount_cents)-bump,description:"Auto Spa Oliveira - "+o.service_title}];
+   if(bump>0)items.push({quantity:1,price:bump,description:"Polimento de faróis - oferta com limpeza avulsa"});
+   const p=await pay("/links",{order_nsu:o.id,items,redirect_url:canonical+"/auto-spa/agendar/?retorno=1",webhook_url:base+"/functions/v1/auto-spa-agenda/webhook?token="+o.token,options:{single_payment:true,valid_until:o.checkout_expires,require_delivery_address:false,payment_methods_enabled:["pix","credit_card"]}});
    const link=checkoutUrl(p.url);
    await rpc("save_link",{id:o.id,url:link});
    return send({id:o.id,expires:o.checkout_expires,url:link});
