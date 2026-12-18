@@ -13,7 +13,7 @@
  const phoneMap=get('co_portal_contacts?select=slug,whatsapp').then(rows=>Object.fromEntries(rows.map(r=>[r.slug,r.whatsapp]))).catch(()=>({}));
  async function contactButton(card,slug,message,label='Falar pelo WhatsApp'){
   const phones=await phoneMap,phone=phones[slug]||phones.geral;if(!validPhone(phone))return;
-  const a=node('a',label,'btn primary');a.href='https://wa.me/'+phone+'?text='+qs(message);a.target='_blank';a.rel='noopener noreferrer';card.append(a);
+  const a=node('a',label,'btn primary'+(slug==='auto_spa'&&card.classList.contains('service-actions')?' booking-cta':''));a.href='https://wa.me/'+phone+'?text='+qs(message);a.target='_blank';a.rel='noopener noreferrer';card.append(a);
  }
  function priceCard(r){
   const card=node('article',undefined,'service-card');
@@ -25,7 +25,12 @@
   const copy=node('div',undefined,'service-copy'),heading=node('div',undefined,'service-heading');
   heading.append(node('h3',r.title),node('strong',r.price_cents===null?(r.area==='auto_spa'?'A combinar':'Sob consulta'):money(r.price_cents),'service-price'));copy.append(heading);
   if(r.description){const description=node('div',undefined,'service-description');r.description.split(String.fromCharCode(10)).filter(line=>line.trim()).forEach(line=>description.append(node('p',line.trim())));copy.append(description)}
-  const actions=node('div',undefined,'service-actions');contactButton(actions,r.area,'Olá! Gostaria de saber mais sobre '+r.title+'.','Consultar serviço');copy.append(actions);card.append(copy);return card
+  const actions=node('div',undefined,'service-actions');
+  if(r.area==='auto_spa'){
+   const quote=r.price_cents===null;
+   const message=quote?'Olá! Gostaria de iniciar um atendimento no Auto Spa Oliveira para '+r.title+'.':'Olá! Gostaria de agendar um horário no Auto Spa Oliveira para '+r.title+'. Qual a disponibilidade?';
+   contactButton(actions,r.area,message,quote?'Iniciar atendimento':'Agendar horário');
+  }else contactButton(actions,r.area,'Olá! Gostaria de saber mais sobre '+r.title+'.','Consultar serviço');copy.append(actions);card.append(copy);return card
  }
  async function loadCatalogue(){const container=by('publicCatalog'),section=by('publicCatalogSection');if(!container||!pages[area])return;container.classList.add('service-grid');try{const rows=await get('co_portal_prices?select=area,title,description,price_cents,image_path&area=eq.'+qs(area)+'&published=eq.true&order=sort_order.asc,created_at.asc');container.replaceChildren();if(!rows.length){section.hidden=true;return}rows.forEach(r=>container.append(priceCard(r)));section.hidden=false}catch{if(area==='auto_spa'){container.replaceChildren(node('p','Não foi possível carregar os preços agora. Consulte pelo contato da área.','info-note'));section.hidden=false}}}
  function observeMedia(item,load){if('IntersectionObserver' in window){const observer=new IntersectionObserver(entries=>{if(entries.some(x=>x.isIntersecting)){observer.disconnect();load()}},{rootMargin:'300px'});observer.observe(item)}else load()}
