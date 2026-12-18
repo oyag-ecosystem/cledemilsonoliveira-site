@@ -10,6 +10,7 @@
  const get=async path=>{const r=await fetch(base+'/rest/v1/'+path,{headers:{apikey:key},cache:'no-store'});if(!r.ok)throw Error('Indisponível');return r.json()};
  const date=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')?v.split('-').reverse().join('/'):'';
  const validPhone=v=>/^55[1-9]\d[2-9]\d{7,8}$/.test(v||'');
+ const bookingConfig=area==='auto_spa'?fetch(base+'/functions/v1/auto-spa-agenda',{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({action:'config'}),cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null):Promise.resolve(null);
  const phoneMap=get('co_portal_contacts?select=slug,whatsapp').then(rows=>Object.fromEntries(rows.map(r=>[r.slug,r.whatsapp]))).catch(()=>({}));
  async function contactButton(card,slug,message,label='Falar pelo WhatsApp'){
   const phones=await phoneMap,phone=phones[slug]||phones.geral;if(!validPhone(phone))return;
@@ -29,10 +30,10 @@
   if(r.area==='auto_spa'){
    const quote=r.price_cents===null;
    const message=quote?'Olá! Gostaria de iniciar um atendimento no Auto Spa Oliveira para '+r.title+'.':'Olá! Gostaria de agendar um horário no Auto Spa Oliveira para '+r.title+'. Qual a disponibilidade?';
-   contactButton(actions,r.area,message,quote?'Iniciar atendimento':'Agendar horário');
+   bookingConfig.then(config=>{const allowed=config?.services?.some(s=>s.id===r.id&&s.online);if(allowed){const link=node('a','Agendar horário','btn primary booking-cta');link.href='/auto-spa/agendar/?servico='+qs(r.id);actions.append(link)}else contactButton(actions,r.area,message,quote||!allowed?'Iniciar atendimento':'Agendar horário')});
   }else contactButton(actions,r.area,'Olá! Gostaria de saber mais sobre '+r.title+'.','Consultar serviço');copy.append(actions);card.append(copy);return card
  }
- async function loadCatalogue(){const container=by('publicCatalog'),section=by('publicCatalogSection');if(!container||!pages[area])return;container.classList.add('service-grid');try{const rows=await get('co_portal_prices?select=area,title,description,price_cents,image_path&area=eq.'+qs(area)+'&published=eq.true&order=sort_order.asc,created_at.asc');container.replaceChildren();if(!rows.length){section.hidden=true;return}rows.forEach(r=>container.append(priceCard(r)));section.hidden=false}catch{if(area==='auto_spa'){container.replaceChildren(node('p','Não foi possível carregar os preços agora. Consulte pelo contato da área.','info-note'));section.hidden=false}}}
+ async function loadCatalogue(){const container=by('publicCatalog'),section=by('publicCatalogSection');if(!container||!pages[area])return;container.classList.add('service-grid');try{const rows=await get('co_portal_prices?select=id,area,title,description,price_cents,image_path&area=eq.'+qs(area)+'&published=eq.true&order=sort_order.asc,created_at.asc');container.replaceChildren();if(!rows.length){section.hidden=true;return}rows.forEach(r=>container.append(priceCard(r)));section.hidden=false}catch{if(area==='auto_spa'){container.replaceChildren(node('p','Não foi possível carregar os preços agora. Consulte pelo contato da área.','info-note'));section.hidden=false}}}
  function observeMedia(item,load){if('IntersectionObserver' in window){const observer=new IntersectionObserver(entries=>{if(entries.some(x=>x.isIntersecting)){observer.disconnect();load()}},{rootMargin:'300px'});observer.observe(item)}else load()}
  async function sign(path,bucket='co-portal-gallery'){const encoded=path.split('/').map(qs).join('/');const r=await fetch(base+'/storage/v1/object/sign/'+bucket+'/'+encoded,{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:300})});if(!r.ok)throw Error('Imagem indisponível');const d=await r.json(),v=d.signedURL||d.signedUrl;if(typeof v!=='string')throw Error('Imagem indisponível');const resolved=new URL(v.startsWith('https://')||v.startsWith('/storage/v1/')?v:'/storage/v1'+(v.startsWith('/')?'':'/')+v,base);if(resolved.origin!==new URL(base).origin)throw Error('Imagem inválida');return resolved.href}
  function promotionCard(r){

@@ -1,0 +1,90 @@
+'use strict';
+(()=>{
+const cfg=window.SITE_CONFIG||{},endpoint=cfg.supabaseUrl+'/functions/v1/auto-spa-agenda',key=cfg.supabasePublishableKey;
+const $=id=>document.getElementById(id),i18n=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}),money=n=>i18n.format(n/100);
+const times=['07:00 – 09:30','09:30 – 12:00','12:00 – 14:30','14:30 – 17:00'];
+const fmt=d=>d.split('-').reverse().join('/');
+function datePlus(day,n){const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
+function el(t,v,c){const n=document.createElement(t);if(v!==undefined)n.textContent=v;if(c)n.className=c;return n}
+async function call(action,data={}){
+ const r=await fetch(endpoint,{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({action,...data}),cache:'no-store'});
+ const b=await r.json().catch(()=>({}));if(!r.ok)throw Error(b.error||'Não foi possível consultar a agenda.');return b;
+}
+let services=[],today='',selected=[],attempt=null,attemptSig='',busy=false;
+const form=$('publicBooking'),service=$('bookingService'),dates=$('bookingDates'),error=$('bookingError'),params=new URLSearchParams(location.search);
+const svc=()=>services.find(s=>s.id===service.value);
+function storageGet(){try{return JSON.parse(sessionStorage.getItem('aspa-booking')||'null')}catch{return null}}
+function storageSet(v){try{sessionStorage.setItem('aspa-booking',JSON.stringify(v))}catch{}}
+function storageClear(){try{sessionStorage.removeItem('aspa-booking')}catch{}}
+function safeLink(v){try{const u=new URL(v);if(u.protocol==='https:'&&u.hostname.endsWith('.infinitepay.io')&&!u.username&&!u.password)return u.href}catch{}return null}
+function updateSummary(){
+ const s=svc();$('summaryService').textContent=s?.title||'Selecione um serviço';$('summaryPrice').textContent=s?money(s.price_cents):'—';
+ $('summaryDates').replaceChildren(...selected.filter(v=>v.day&&Number.isInteger(v.slot)).map((v,i)=>el('p',fmt(v.day)+' · '+times[v.slot],'agenda-summary-date')));
+}
+function showError(m){error.textContent=m||''}
+function drawDates(){
+ const s=svc();if(!s)return;selected=Array.from({length:s.visits},()=>({day:'',slot:null}));
+ dates.replaceChildren();$('bookingServiceInfo').textContent=s.visits===4?'Selecione quatro datas diferentes dentro de um período de até 30 dias. O valor do pacote é pago uma única vez.':'Atendimento individual com duração reservada de 2h30.';
+ for(let n=0;n<s.visits;n++){
+  const card=el('div',undefined,'booking-day');
+  const title=el('strong',s.visits===4?'Atendimento '+(n+1):'Data e horário');
+  const input=el('input');input.type='date';input.min=today;input.max=datePlus(today,60);input.required=true;input.setAttribute('aria-label',s.visits===4?'Data do atendimento '+(n+1):'Data do atendimento');
+  const slots=el('div',undefined,'slot-picker');slots.append(el('p','Escolha uma data para consultar horários.','agenda-help'));
+  card.append(title,input,slots);dates.append(card);
+  input.addEventListener('change',async()=>{
+   const day=input.value;selected[n]={day,slot:null};updateSummary();slots.replaceChildren(el('p','Consultando horários...','agenda-help'));if(!day)return;
+   try{const result=await call('slots',{day});if(input.value!==day||!card.isConnected)return;
+    slots.replaceChildren();for(const v of result){const b=el('button',times[v.slot],'slot-option');b.type='button';b.disabled=!v.free;b.setAttribute('aria-pressed','false');if(!v.free)b.append(el('small','Indisponível'));else b.append(el('small','Disponível'));
+     b.addEventListener('click',()=>{if(selected.some((x,i)=>i!==n&&x.day===day)){showError('Escolha dias diferentes para os atendimentos do pacote.');return}slots.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed','false'));b.setAttribute('aria-pressed','true');selected[n]={day,slot:v.slot};showError('');updateSummary()});slots.append(b)
+    }}catch(e){if(input.value===day)slots.replaceChildren(el('p',e.message,'form-error'))}
+  })
+ }
+ updateSummary();
+}
+async function check(){
+ const a=attempt||storageGet();if(!a){showError('Nenhuma reserva em andamento.');return}
+ try{const r=await call('status',a);if(r.state==='hold'){
+  const link=safeLink(r.checkout_url);if(link&&new Date(r.expires)>new Date()){$('resumeCheckout').href=link;$('resumeCheckout').hidden=false;showError('Sua reserva está aguardando o pagamento.');}else showError('A cobrança ainda está sendo preparada ou o prazo expirou. Confira novamente em instantes.');
+ }else if(r.state==='active'&&r.payment_state==='paid'){showResult('Horário confirmado!','Seu pagamento foi aprovado e a reserva está confirmada.');storageClear()}
+ else if(r.state==='review'){showResult('Pagamento recebido','O pagamento foi identificado, mas o horário precisa ser conferido. Fale com o atendimento.');storageClear()}
+ else{showError('Esta reserva não está mais ativa. Se pagou, fale com o atendimento.');storageClear();attempt=null;attemptSig='';$('resumeCheckout').hidden=true;$('checkReservation').hidden=true;}
+ }catch(e){if(e.message==='Reserva não encontrada'){storageClear();attempt=null;attemptSig='';$('resumeCheckout').hidden=true;$('checkReservation').hidden=true;showError('Nenhuma cobrança foi registrada. Você pode corrigir os dados e tentar novamente.')}else showError(e.message)}
+}
+function showResult(title,message){form.hidden=true;$('agendaUnavailable').hidden=true;$('agendaReturn').hidden=false;$('returnTitle').textContent=title;$('returnMessage').textContent=message}
+async function verifyReturn(){
+ const a=storageGet(),id=params.get('order_nsu'),tx=params.get('transaction_nsu'),slug=params.get('slug');
+ if(!a||a.id!==id||!tx||!slug){showResult('Confira sua reserva','Se você concluiu o pagamento, nosso sistema receberá a confirmação da InfinitePay. Caso tenha dúvidas, fale com o atendimento.');return}
+ showResult('Verificando pagamento','Aguarde a validação da InfinitePay.');$('retryVerify').hidden=true;
+ try{const result=await call('verify',{...a,transaction:tx,slug});if(result.paid&&result.state==='active'){showResult('Reserva confirmada!','Seu pagamento foi aprovado e os horários estão reservados. Guarde o comprovante da InfinitePay.');storageClear();history.replaceState({},'',location.pathname+'?retorno=1');}
+ else if(result.paid){showResult('Pagamento recebido','O horário precisa de revisão. Fale com o atendimento para combinar a próxima etapa.');storageClear()}
+ else{showResult('Pagamento em verificação','Ainda não recebemos a aprovação. Confira novamente em alguns instantes.');$('retryVerify').hidden=false}
+ }catch(e){showResult('Não foi possível verificar agora','A confirmação poderá chegar automaticamente. Confira novamente ou fale com o atendimento.');$('retryVerify').hidden=false}
+}
+$('retryVerify').addEventListener('click',verifyReturn);
+$('checkReservation').addEventListener('click',check);
+service.addEventListener('change',()=>{showError('');drawDates()});
+form.addEventListener('submit',async e=>{
+ e.preventDefault();if(busy)return;const s=svc();if(!s)return;
+ if(selected.length!==s.visits||selected.some(x=>!x.day||!Number.isInteger(x.slot))){showError('Selecione todos os dias e horários.');return}
+ if(new Set(selected.map(x=>x.day)).size!==s.visits){showError('Escolha dias diferentes para o pacote.');return}
+ const f=new FormData(form),data={service_id:s.id,expected_cents:Number(s.price_cents),slots:selected,customer_name:String(f.get('customer_name')).trim(),phone:String(f.get('phone')),vehicle:String(f.get('vehicle')).trim()};
+ const sig=JSON.stringify(data);
+ if(attempt&&attemptSig!==sig){showError('Já existe uma tentativa de reserva. Consulte seu status antes de criar outra.');return}
+ if(!attempt)attempt={id:crypto.randomUUID(),token:crypto.randomUUID()};attemptSig=sig;
+ storageSet(attempt);busy=true;$('bookingPay').disabled=true;showError('Reservando horário e preparando pagamento...');
+ try{const p=await call('reserve',{...attempt,...data});const link=safeLink(p.url);if(!link)throw Error('Checkout indisponível.');location.assign(link);}
+ catch(err){showError(err.message+' Se uma reserva foi iniciada, consulte o status antes de tentar novamente.');$('checkReservation').hidden=false;$('bookingPay').disabled=false;busy=false;}
+});
+async function init(){
+ if(params.has('retorno')){await verifyReturn();return}
+ try{
+  const c=await call('config');today=c.today;services=c.services.filter(s=>s.online);
+  if(!c.enabled||!services.length){$('agendaUnavailable').querySelector('h2').textContent='Agendamento online temporariamente indisponível';$('agendaUnavailable').querySelector('p').textContent='Você pode consultar horários diretamente pelo WhatsApp.';return}
+  service.replaceChildren(...services.map(s=>{const o=el('option',s.title+' · '+money(s.price_cents));o.value=s.id;return o}));
+  const pre=params.get('servico');if(services.some(s=>s.id===pre))service.value=pre;
+  $('agendaUnavailable').hidden=true;form.hidden=false;drawDates();
+  if(storageGet()){attempt=storageGet();$('checkReservation').hidden=false;showError('Você tem uma tentativa anterior. Consulte a reserva antes de continuar.');}
+ }catch(e){$('agendaUnavailable').querySelector('h2').textContent='Não foi possível consultar a agenda';$('agendaUnavailable').querySelector('p').textContent='Fale pelo WhatsApp para consultar os horários disponíveis.'}
+}
+init();
+})();

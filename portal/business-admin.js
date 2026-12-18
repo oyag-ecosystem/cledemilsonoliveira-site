@@ -32,6 +32,7 @@ function metric(container,label,value,kind=''){const c=el('div',undefined,'metri
 function metricRow(container,result,label='Saldo final'){container.replaceChildren();metric(container,'Entradas no período',result.entradas,'income');metric(container,'Saídas no período',result.saidas,'expense');metric(container,'Resultado do período',Number(result.entradas)-Number(result.saidas),'net');metric(container,label,result.saldo_final,'net')}
 async function summary(area,p){const r=await api(tablePath+'rpc/co_portal_cash_summary',{method:'POST',data:{p_area:area,p_start:p.start,p_end:p.end},auth:true});if(!Array.isArray(r)||r.length!==1)throw Error('Não foi possível consultar os totais.');return r[0]}
 function clearBusiness(){
+ if(typeof clearAgenda==="function")clearAgenda();
  viewVersion++;currentArea=null;priceEdit=null;clearPriceArt();promoEdit=null;promoImagePath=null;$('#promoCurrentArt')?.replaceChildren();if($('#promoCurrentArt'))$('#promoCurrentArt').hidden=true;if($('#promoRemoveArt'))$('#promoRemoveArt').hidden=true;cashPending=null;cashPageIndex=0;routeName='visao';
  for(const id of ['overviewMetrics','overviewTable','cashMetrics','cashList','priceList','promoList','galleryList','socialList','feedbackList'])$('#'+id)?.replaceChildren();
  for(const id of ['cashForm','priceForm','promoForm','galleryForm','profileForm'])$('#'+id)?.reset();
@@ -41,6 +42,7 @@ function routeBusiness(){
  if(!access||$('#workspace').hidden)return;
  const hash=location.hash.slice(1),name=Object.hasOwn(businessAreas,hash)?hash:(['site','config','visao'].includes(hash)?hash:'visao');
  viewVersion++;routeName=name;
+ $('#tabAgenda').hidden=name!=='auto_spa';if(name!=='auto_spa'&&currentArea==='auto_spa'&&typeof clearAgenda==='function')clearAgenda();
  document.querySelectorAll('[data-biz-nav]').forEach(a=>{const on=a.dataset.bizNav===name;a.classList.toggle('active',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  $('#dashboardContent').hidden=name!=='visao';$('#siteContent').hidden=name!=='site';$('#configContent').hidden=name!=='config';$('#businessView').hidden=!Object.hasOwn(businessAreas,name);
  if(name==='visao'){currentArea=null;setPeriod($('#overviewPeriod'));loadOverview();return}
@@ -48,14 +50,15 @@ function routeBusiness(){
  if(name==='config'){currentArea=null;return}
  const changed=currentArea!==name;currentArea=name;
  $('#businessName').textContent=businessAreas[name].name;$('#businessDescription').textContent=businessAreas[name].description;$('#businessPublic').href=businessAreas[name].path;
- if(changed||!activeBusinessTab){resetAreaForms();activeBusinessTab='cash'}
+ if(changed||!activeBusinessTab){resetAreaForms();activeBusinessTab=name==='auto_spa'?'agenda':'cash'}
  selectBusinessTab(activeBusinessTab);
 }
 window.addEventListener('hashchange',routeBusiness);
 function selectBusinessTab(tab){
- if(!access||!currentArea)return;activeBusinessTab=tab;viewVersion++;
+ if(!access||!currentArea||tab==='agenda'&&currentArea!=='auto_spa')return;activeBusinessTab=tab;viewVersion++;
  document.querySelectorAll('[data-business-tab]').forEach(b=>{const on=b.dataset.businessTab===tab;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))});
  document.querySelectorAll('.business-pane').forEach(p=>p.hidden=p.id!=='pane-'+tab);
+ if(tab==='agenda'){loadAgenda();return}
  ({cash:loadCash,prices:loadPrices,promotions:loadPromos,gallery:loadGallery,feedback:loadFeedback})[tab]();
 }
 document.querySelectorAll('[data-business-tab]').forEach(b=>b.addEventListener('click',()=>selectBusinessTab(b.dataset.businessTab)));
@@ -83,7 +86,7 @@ async function loadCash(){
   const reversed=originals.length?await api(tablePath+'co_portal_cash?select=reversal_of&area=eq.'+qs(area)+'&reversal_of=in.('+originals.map(qs).join(',')+')',{auth:true}):[];
   if(!visibleFor(area,version))return;
   const reversedIds=new Set(reversed.map(x=>x.reversal_of));const {t,body}=makeTable(['Data','Descrição','Forma','Tipo','Valor','Ações']);
-  for(const r of rows){const tr=el('tr');cellFor(tr,'td',dateLabel(r.occurred_on));cellFor(tr,'td',r.description+(r.reversal_of?' (estorno)':reversedIds.has(r.id)?' (estornado)':''));cellFor(tr,'td',methodNames[r.payment_method]||r.payment_method);cellFor(tr,'td',r.direction==='entrada'?'Entrada':'Saída');cellFor(tr,'td',money(r.amount_cents),r.direction==='entrada'?'text-income':'text-expense');const act=el('td');if(!r.reversal_of&&!reversedIds.has(r.id))act.append(buttonFor('Estornar',()=>reverseEntry(r,area),'btn small danger-outline'));else act.textContent='—';tr.append(act);body.append(tr)}
+  for(const r of rows){const tr=el('tr');cellFor(tr,'td',dateLabel(r.occurred_on));cellFor(tr,'td',r.description+(r.reversal_of?' (estorno)':reversedIds.has(r.id)?' (estornado)':''));cellFor(tr,'td',methodNames[r.payment_method]||r.payment_method);cellFor(tr,'td',r.direction==='entrada'?'Entrada':'Saída');cellFor(tr,'td',money(r.amount_cents),r.direction==='entrada'?'text-income':'text-expense');const act=el('td');if(!r.reversal_of&&!reversedIds.has(r.id)){if(area==='auto_spa'&&r.description.startsWith('Agenda Auto Spa | '))act.textContent='Pela agenda';else act.append(buttonFor('Estornar',()=>reverseEntry(r,area),'btn small danger-outline'))}else act.textContent='—';tr.append(act);body.append(tr)}
   if(rows.length)$('#cashList').append(t);else empty($('#cashList'),'Nenhum lançamento nesse período.');
   $('#cashPage').textContent='Página '+(cashPageIndex+1);$('#cashPrev').disabled=cashPageIndex===0;$('#cashNext').disabled=raw.length<=50;status(st,'',true);
  }catch(e){if(visibleFor(area,version))status(st,e.message)}
