@@ -1,0 +1,26 @@
+/* Auto Spa Oliveira: independent brand, scoped to its public pages. */
+.site-header .auto-spa-brand{display:flex;align-items:center;gap:12px;flex-shrink:0;white-space:nowrap;text-decoration:none}
+.auto-spa-brand .auto-spa-brand-logo{display:block;flex:none;width:60px;height:60px;object-fit:contain;border-radius:9px;border:1px solid #2a5264;box-shadow:0 0 12px #36d8f41a}
+.auto-spa-brand .brand-text strong{color:#ecf4f8;font-weight:750;letter-spacing:.2px;font-size:17px;line-height:1.2}
+.auto-spa-brand .brand-text small{display:block;margin-top:4px;color:#90b6c7;font-size:9px;letter-spacing:1.6px}
+@media (max-width:820px){
+ body[data-portal-area="auto_spa"] .site-header .menu-toggle{display:block}
+ body[data-portal-area="auto_spa"] .site-header .navlinks{display:none;position:absolute;top:76px;left:0;right:0;background:#0e1720;border-bottom:1px solid #304553;padding:16px 22px;flex-direction:column;align-items:stretch;gap:8px}
+ body[data-portal-area="auto_spa"] .site-header .navlinks.open{display:flex}
+ body[data-portal-area="auto_spa"] .site-header .navlinks a{padding:8px 0}
+}
+@media (max-width:680px){
+ .site-header .auto-spa-brand{gap:8px}
+ .auto-spa-brand .auto-spa-brand-logo{width:44px;height:44px;border-radius:7px}
+ .auto-spa-brand .brand-text strong{font-size:13px}
+ .auto-spa-brand .brand-text small{font-size:8px;letter-spacing:.8px;margin-top:3px}
+ body[data-portal-area="auto_spa"] .site-header .navlinks{top:65px}
+}
+@media (max-width:360px){
+ .site-header .auto-spa-brand{gap:6px}
+ .auto-spa-brand .auto-spa-brand-logo{width:38px;height:38px}
+ .auto-spa-brand .brand-text strong{font-size:12px}
+ .auto-spa-brand .brand-text small{letter-spacing:.4px}
+ .agenda-booking-page .site-header .nav-inner{padding-inline:12px;gap:6px}
+ .agenda-booking-page .site-header .btn.small{font-size:11px;padding:8px}
+}
