@@ -1,0 +1,94 @@
+/* Premium public booking — isolated from the administrative agenda. */
+.agenda-booking-page{--booking-accent:#80e4ef;--booking-muted:#a9bac9;--booking-border:#31434e}
+.agenda-booking-page .agenda-page{padding-top:22px;padding-bottom:44px}
+.agenda-booking-page .agenda-intro{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;min-height:226px;margin-bottom:22px;padding:28px 34px;border-radius:16px;background:#101a24;border:1px solid #344a57}
+.agenda-booking-page .agenda-intro-media{display:block;position:absolute;inset:0 0 0 auto;width:62%;height:100%;border:0;border-radius:0;background:#101a24;z-index:-2}
+.agenda-booking-page .agenda-intro-media img{height:100%;width:100%;object-fit:cover;object-position:center 52%;display:block}
+.agenda-booking-page .agenda-intro::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#101a24 0%,#101a24f5 33%,#101a24b3 50%,#101a2420 79%,#09131b19)}
+.agenda-booking-page .agenda-intro-copy{width:min(100%,635px);position:relative}
+.agenda-booking-page .agenda-intro h1{font-size:clamp(32px,4vw,49px);line-height:1.07;letter-spacing:-.048em;margin:0 0 13px;font-weight:750}
+.agenda-booking-page .agenda-intro h1 em{font-style:normal;color:var(--booking-accent)}
+.agenda-booking-page .agenda-intro .lead{font-size:15px;color:#c7d3dd;max-width:47ch;line-height:1.55}
+.booking-benefits{display:flex;gap:18px;flex-wrap:wrap;margin-top:17px;color:#d6e5eb;font-size:12px;font-weight:600}
+.booking-benefits span{display:flex;align-items:center;gap:7px}
+.booking-benefits i{flex:none;width:7px;height:7px;border-radius:50%;background:#7be3c2}
+.agenda-booking-page .agenda-layout{grid-template-columns:minmax(0,1.65fr) minmax(285px,.8fr);gap:20px}
+.agenda-booking-page .agenda-main{gap:16px;min-width:0}
+.agenda-booking-page .agenda-panel{padding:23px;border-radius:14px;background:linear-gradient(145deg,#17242e,#141d26);border-color:var(--booking-border)}
+.agenda-booking-page .agenda-step{align-items:flex-start;gap:12px;margin-bottom:17px}
+.agenda-booking-page .agenda-step>span{width:35px;height:35px;flex:0 0 35px;border-radius:10px;color:#112a34;background:#7de0ec;border:0;font-size:15px}
+.agenda-booking-page .agenda-step h2{font-size:23px;line-height:1.22;letter-spacing:-.025em;margin:0}
+.booking-step-caption{margin:4px 0 0;color:var(--booking-muted);font-size:13px;line-height:1.4}
+.booking-service-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0;margin:0;border:0;min-width:0}
+.booking-service-option{position:relative;display:flex;align-items:center;min-width:0;gap:10px;min-height:106px;border:1px solid #3b4c59;border-radius:11px;padding:12px 26px 12px 11px;background:#101a23;cursor:pointer;transition:background .15s,border-color .15s,box-shadow .15s}
+.booking-service-option:hover{border-color:#6fb8ca;background:#172a35}
+.booking-service-option.is-selected{border-color:#81e4ef;background:#193440;box-shadow:inset 0 0 0 1px #81e4ef}
+.booking-service-option:focus-within{outline:2px solid #86e7f2;outline-offset:3px}
+.booking-service-option input[type=radio]{position:absolute;opacity:0;width:1px;height:1px;left:10px;top:10px}
+.booking-service-image{display:block;flex:0 0 58px;width:58px;aspect-ratio:1/1;overflow:hidden;border-radius:7px;border:1px solid #495861;background:#101620}
+.booking-service-image img{display:block;width:100%;height:100%;object-fit:contain;object-position:center}
+.booking-service-copy{display:grid;gap:4px;min-width:0;flex:1;line-height:1.3}
+.booking-service-title{font-size:13px;font-weight:700;color:#edf5f7;overflow-wrap:anywhere}
+.booking-service-price{font-size:17px;font-weight:750;color:#92e8f2;white-space:nowrap;letter-spacing:-.03em}
+.booking-service-visits{font-size:11px;color:#a8bdc8}
+.booking-service-mark{position:absolute;width:16px;height:16px;border:1px solid #71838c;border-radius:50%;top:12px;right:10px}
+.booking-service-option.is-selected .booking-service-mark{border:5px solid #76deeb;background:#10262e}
+.booking-selected-info{margin-top:13px}
+.booking-selected-info>p{margin:0;color:#b8c8d1;font-size:13px}
+.booking-includes{margin-top:8px;font-size:13px}
+.booking-includes summary{color:#9ce9f3;cursor:pointer;font-weight:600}
+.booking-includes p{white-space:pre-line;color:#bacbd4;margin:8px 0 0;font-size:13px;line-height:1.6}
+.agenda-booking-page .booking-day{border-top:0;margin-top:0;padding-top:0}
+.agenda-booking-page .booking-day+.booking-day{border-top:1px solid #354752;padding-top:15px;margin-top:15px}
+.agenda-booking-page .slot-picker{gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.agenda-booking-page .slot-option{min-height:58px;background:#101b24;border-radius:8px}
+.agenda-booking-page .slot-option[aria-pressed=true]{background:#204653}
+.agenda-booking-page .slot-option:disabled{background:#1b2027}
+.agenda-booking-page .agenda-summary{position:sticky;top:88px;border-color:#42616e;box-shadow:0 12px 35px #0002}
+.booking-summary-heading{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:7px;margin-bottom:15px}
+.booking-summary-heading h2{margin:0;font-size:24px;line-height:1.15}
+.booking-lock{font-size:11px;color:#a9e1ca;white-space:nowrap;padding:4px 8px;border:1px solid #36594e;background:#1b332e;border-radius:5px}
+.agenda-booking-page #summaryService{font-size:15px;font-weight:650;color:#e5eef3;margin:0;display:block}
+.booking-summary-placeholder{color:#93a5b0;font-size:13px;margin:6px 0}
+.agenda-booking-page .agenda-summary-date{font-size:13px;line-height:1.45}
+.agenda-booking-page .agenda-summary hr{margin:15px 0}
+.booking-total-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 13px;font-size:13px;color:#b9cad3}
+.booking-total-row .agenda-total{font-size:clamp(26px,3vw,34px);font-weight:780;line-height:1.12;white-space:nowrap;margin:0;color:#8ae6ef}
+.agenda-booking-page .premium-pay{min-height:54px;display:flex;align-items:center;justify-content:center;gap:12px;border-radius:10px;font-size:15px;font-weight:750;background:linear-gradient(115deg,#8ce5ef,#5bd0e3);border-color:#87e5f1;color:#0b252d;box-shadow:0 4px 18px #50d5e428;margin:0}
+.agenda-booking-page .premium-pay:hover{background:#a5eff7;box-shadow:0 5px 20px #50d5e444}
+.agenda-booking-page .premium-pay:disabled{opacity:.65;cursor:wait}
+.premium-pay span{font-size:18px;line-height:1}
+.booking-payment-methods{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center;margin:11px 0 12px;color:#a7bdc8;font-size:11px}
+.booking-payment-methods span:not(:last-child){padding:3px 8px;border:1px solid #3c5360;border-radius:5px;background:#131f28;color:#d9e8ef;font-weight:650}
+.booking-payment-note{font-size:12px;line-height:1.5;margin:0 0 8px}
+.agenda-booking-page .form-error:empty{display:none}
+.booking-alternative{border-top:1px solid #3a4c57;margin-top:17px;padding-top:14px}
+.booking-alternative h3{font-size:15px;margin:0 0 4px}
+.booking-alternative p{font-size:13px;line-height:1.5;color:#a9bac9;margin:0 0 10px}
+.booking-alternative .btn{margin:0;min-height:43px;font-size:13px}
+.booking-support-note{margin:11px 0 5px;color:#9cafb9;font-size:11px;line-height:1.5}
+.agenda-booking-page .agenda-privacy{margin-top:5px}
+@media(max-width:1050px){.booking-service-image{flex-basis:52px;width:52px}.booking-service-option{gap:8px;padding-left:10px}}
+@media(max-width:850px){.agenda-booking-page .agenda-layout{grid-template-columns:1fr}.agenda-booking-page .agenda-summary{position:static}.agenda-booking-page .agenda-intro{min-height:198px;padding:22px 24px}.booking-service-image{flex-basis:64px;width:64px}}
+@media(max-width:600px){
+ .agenda-booking-page .agenda-page{padding-top:12px;padding-bottom:28px}
+ .agenda-booking-page .agenda-intro{min-height:0;padding:20px 17px;margin-bottom:14px;border-radius:12px}
+ .agenda-booking-page .agenda-intro-media{width:100%;opacity:.45}
+ .agenda-booking-page .agenda-intro::after{background:linear-gradient(90deg,#101a24ee 1%,#101a24cc 55%,#101a2470)}
+ .agenda-booking-page .agenda-intro h1{font-size:clamp(29px,7.6vw,38px);margin-bottom:8px}
+ .booking-desktop-break{display:none}
+ .agenda-booking-page .agenda-intro .lead{font-size:13px;max-width:37ch}
+ .booking-benefits{gap:7px 14px;margin-top:12px;font-size:11px}
+ .agenda-booking-page .agenda-panel{padding:17px;border-radius:12px}
+ .agenda-booking-page .agenda-step{margin-bottom:13px;gap:10px}
+ .agenda-booking-page .agenda-step h2{font-size:21px}
+ .booking-service-list{grid-template-columns:1fr;gap:8px}
+ .booking-service-option{min-height:78px;padding:10px 32px 10px 10px;gap:12px}
+ .booking-service-title{font-size:14px}
+ .booking-service-copy{gap:3px}
+ .booking-service-image{flex-basis:56px;width:56px}
+ .booking-service-mark{top:50%;transform:translateY(-50%);right:13px}
+ .agenda-booking-page .agenda-layout,.agenda-booking-page .agenda-main{gap:12px}
+ .booking-total-row .agenda-total{font-size:32px}
+}
+@media(prefers-reduced-motion:reduce){.booking-service-option{transition:none}}

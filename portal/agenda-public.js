@@ -11,15 +11,56 @@ async function call(action,data={}){
  const b=await r.json().catch(()=>({}));if(!r.ok)throw Error(b.error||'Não foi possível consultar a agenda.');return b;
 }
 let services=[],today='',selected=[],attempt=null,attemptSig='',busy=false;
+const catalog=new Map(),cardNodes=new Map();
 const form=$('publicBooking'),service=$('bookingService'),dates=$('bookingDates'),error=$('bookingError'),params=new URLSearchParams(location.search);
 const svc=()=>services.find(s=>s.id===service.value);
 function storageGet(){try{return JSON.parse(sessionStorage.getItem('aspa-booking')||'null')}catch{return null}}
 function storageSet(v){try{sessionStorage.setItem('aspa-booking',JSON.stringify(v))}catch{}}
 function storageClear(){try{sessionStorage.removeItem('aspa-booking')}catch{}}
 function safeLink(v){try{const u=new URL(v);if(u.protocol==='https:'&&u.hostname.endsWith('.infinitepay.io')&&!u.username&&!u.password)return u.href}catch{}return null}
+// Service media and descriptions come from the same published catalogue managed in the Central.
+function syncServiceCards(){
+ const s=svc();
+ for(const [id,x] of cardNodes){const selected=id===service.value;x.input.checked=selected;x.label.classList.toggle('is-selected',selected)}
+ const detail=s?catalog.get(s.id):null,box=$('bookingIncludes'),copy=$('bookingServiceDetails');
+ box.hidden=!detail?.description;copy.textContent=detail?.description||'';box.open=false;
+}
+function renderServiceCards(){
+ const list=$('bookingServiceCards');list.replaceChildren();cardNodes.clear();
+ for(const s of services){
+  const label=el('label',undefined,'booking-service-option'),input=el('input');input.type='radio';input.name='booking_service_choice';input.value=s.id;
+  const content=el('span',undefined,'booking-service-copy');content.append(el('strong',s.title,'booking-service-title'),el('span',money(s.price_cents),'booking-service-price'),el('small',s.visits===4?'4 atendimentos':'1 atendimento','booking-service-visits'));
+  const media=el('span',undefined,'booking-service-image');media.hidden=true;
+  const mark=el('span',undefined,'booking-service-mark');mark.setAttribute('aria-hidden','true');
+  label.append(input,media,content,mark);list.append(label);cardNodes.set(s.id,{label,input,media});
+  input.addEventListener('change',()=>{if(input.checked&&service.value!==s.id){service.value=s.id;service.dispatchEvent(new Event('change'))}});
+ }
+ list.hidden=false;$('bookingNativeService').hidden=true;syncServiceCards();
+}
+async function loadCatalogue(){
+ try {
+  const base=cfg.supabaseUrl, r=await fetch(base+'/rest/v1/co_portal_prices?select=id,description,image_path&area=eq.auto_spa&published=eq.true',{headers:{apikey:key},cache:'no-store'});
+  if(!r.ok)return;
+  for(const row of await r.json()){
+   if(!cardNodes.has(row.id))continue;catalog.set(row.id,row);
+   if(row.image_path&&typeof row.image_path==='string'){
+    const {media}=cardNodes.get(row.id);
+    const path=row.image_path.split('/').map(encodeURIComponent).join('/');
+    (async()=>{try{
+      const resp=await fetch(base+'/storage/v1/object/sign/co-portal-services/'+path,{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:300})});
+      if(!resp.ok)return;const d=await resp.json(),v=d.signedURL||d.signedUrl;if(typeof v!=='string')return;
+      const u=new URL(v.startsWith('https://')||v.startsWith('/storage/v1/')?v:'/storage/v1'+(v.startsWith('/')?'':'/')+v,base);
+      if(u.origin!==new URL(base).origin||u.protocol!=='https:')return;
+      const img=el('img');img.alt='';img.decoding='async';img.width=1080;img.height=1080;img.addEventListener('load',()=>{media.hidden=false},{once:true});img.addEventListener('error',()=>{media.hidden=true},{once:true});media.append(img);img.src=u.href;
+    }catch{}})();
+   }
+  }
+  syncServiceCards();
+ }catch{}
+}
 function updateSummary(){
  const s=svc();$('summaryService').textContent=s?.title||'Selecione um serviço';$('summaryPrice').textContent=s?money(s.price_cents):'—';
- $('summaryDates').replaceChildren(...selected.filter(v=>v.day&&Number.isInteger(v.slot)).map((v,i)=>el('p',fmt(v.day)+' · '+times[v.slot],'agenda-summary-date')));
+ const chosen=selected.filter(v=>v.day&&Number.isInteger(v.slot));$('summaryDates').replaceChildren(...(chosen.length?chosen.map(v=>el('p',fmt(v.day)+' · '+times[v.slot],'agenda-summary-date')):[el('p','Selecione a data e o horário.','booking-summary-placeholder')]));
 }
 function showError(m){error.textContent=m||''}
 function drawDates(){
@@ -62,7 +103,7 @@ async function verifyReturn(){
 }
 $('retryVerify').addEventListener('click',verifyReturn);
 $('checkReservation').addEventListener('click',check);
-service.addEventListener('change',()=>{showError('');drawDates()});
+service.addEventListener('change',()=>{showError('');syncServiceCards();drawDates()});
 form.addEventListener('submit',async e=>{
  e.preventDefault();if(busy)return;const s=svc();if(!s)return;
  if(selected.length!==s.visits||selected.some(x=>!x.day||!Number.isInteger(x.slot))){showError('Selecione todos os dias e horários.');return}
@@ -82,7 +123,7 @@ async function init(){
   if(!c.enabled||!services.length){$('agendaUnavailable').querySelector('h2').textContent='Agendamento online temporariamente indisponível';$('agendaUnavailable').querySelector('p').textContent='Você pode consultar horários diretamente pelo WhatsApp.';return}
   service.replaceChildren(...services.map(s=>{const o=el('option',s.title+' · '+money(s.price_cents));o.value=s.id;return o}));
   const pre=params.get('servico');if(services.some(s=>s.id===pre))service.value=pre;
-  $('agendaUnavailable').hidden=true;form.hidden=false;drawDates();
+  $('agendaUnavailable').hidden=true;form.hidden=false;renderServiceCards();drawDates();loadCatalogue();
   if(storageGet()){attempt=storageGet();$('checkReservation').hidden=false;showError('Você tem uma tentativa anterior. Consulte a reserva antes de continuar.');}
  }catch(e){$('agendaUnavailable').querySelector('h2').textContent='Não foi possível consultar a agenda';$('agendaUnavailable').querySelector('p').textContent='Fale pelo WhatsApp para consultar os horários disponíveis.'}
 }
