@@ -14,9 +14,9 @@ const money=n=>moneyFmt.format(Number(n||0)/100);
 const decimal=n=>n===null||n===undefined?'':(Number(n)/100).toFixed(2).replace('.',',');
 const qs=v=>encodeURIComponent(String(v));
 const tablePath='/rest/v1/';
-const bucket='co-portal-gallery',promoBucket='co-portal-promotions';
+const bucket='co-portal-gallery',promoBucket='co-portal-promotions',priceBucket='co-portal-services';
 const galleryPath=path=>path.split('/').map(encodeURIComponent).join('/');
-let currentArea=null,activeBusinessTab='cash',routeName='visao',viewVersion=0,cashPageIndex=0,cashPending=null,priceEdit=null,promoEdit=null,promoImagePath=null;
+let currentArea=null,activeBusinessTab='cash',routeName='visao',viewVersion=0,cashPageIndex=0,cashPending=null,priceEdit=null,promoEdit=null,promoImagePath=null,priceImagePath=null,pricePreviewUrl=null;
 function today(){const p=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()),v=Object.fromEntries(p.map(x=>[x.type,x.value]));return v.year+'-'+v.month+'-'+v.day}
 function dateLabel(v){return /^\d{4}-\d{2}-\d{2}$/.test(v||'')?v.split('-').reverse().join('/'):''}
 function cents(raw,optional=false){const s=String(raw??'').trim();if(!s&&optional)return null;if(!/^\d{1,10}(?:[,.]\d{1,2})?$/.test(s))throw Error('Informe um valor válido, por exemplo 70,00 (sem separador de milhar).');const [a,b='']=s.replace(',','.').split('.');const n=Number(a)*100+Number(b.padEnd(2,'0'));if(!Number.isSafeInteger(n)||n>999999999999||(!optional&&n<1))throw Error('Informe um valor dentro do limite permitido.');return n}
@@ -32,11 +32,11 @@ function metric(container,label,value,kind=''){const c=el('div',undefined,'metri
 function metricRow(container,result,label='Saldo final'){container.replaceChildren();metric(container,'Entradas no período',result.entradas,'income');metric(container,'Saídas no período',result.saidas,'expense');metric(container,'Resultado do período',Number(result.entradas)-Number(result.saidas),'net');metric(container,label,result.saldo_final,'net')}
 async function summary(area,p){const r=await api(tablePath+'rpc/co_portal_cash_summary',{method:'POST',data:{p_area:area,p_start:p.start,p_end:p.end},auth:true});if(!Array.isArray(r)||r.length!==1)throw Error('Não foi possível consultar os totais.');return r[0]}
 function clearBusiness(){
- viewVersion++;currentArea=null;priceEdit=null;promoEdit=null;promoImagePath=null;$('#promoCurrentArt')?.replaceChildren();if($('#promoCurrentArt'))$('#promoCurrentArt').hidden=true;if($('#promoRemoveArt'))$('#promoRemoveArt').hidden=true;cashPending=null;cashPageIndex=0;routeName='visao';
- for(const id of ['overviewMetrics','overviewTable','cashMetrics','cashList','priceList','promoList','galleryList','socialList'])$('#'+id)?.replaceChildren();
+ viewVersion++;currentArea=null;priceEdit=null;clearPriceArt();promoEdit=null;promoImagePath=null;$('#promoCurrentArt')?.replaceChildren();if($('#promoCurrentArt'))$('#promoCurrentArt').hidden=true;if($('#promoRemoveArt'))$('#promoRemoveArt').hidden=true;cashPending=null;cashPageIndex=0;routeName='visao';
+ for(const id of ['overviewMetrics','overviewTable','cashMetrics','cashList','priceList','promoList','galleryList','socialList','feedbackList'])$('#'+id)?.replaceChildren();
  for(const id of ['cashForm','priceForm','promoForm','galleryForm','profileForm'])$('#'+id)?.reset();
 }
-function resetAreaForms(){cashPageIndex=0;cashPending=null;priceEdit=null;promoEdit=null;$('#cashForm').reset();$('#cashForm').elements.occurred_on.value=today();$('#cashForm').elements.occurred_on.max=today();setPeriod($('#cashPeriod'));resetPrice();resetPromo();$('#galleryForm').reset();['cashStatus','cashLoadStatus','priceStatus','promoStatus','galleryStatus'].forEach(id=>status($('#'+id),''))}
+function resetAreaForms(){cashPageIndex=0;cashPending=null;priceEdit=null;promoEdit=null;$('#cashForm').reset();$('#cashForm').elements.occurred_on.value=today();$('#cashForm').elements.occurred_on.max=today();setPeriod($('#cashPeriod'));resetPrice();resetPromo();$('#galleryForm').reset();$('#feedbackFilter').value='pending';['cashStatus','cashLoadStatus','priceStatus','promoStatus','galleryStatus','feedbackStatus'].forEach(id=>status($('#'+id),''))}
 function routeBusiness(){
  if(!access||$('#workspace').hidden)return;
  const hash=location.hash.slice(1),name=Object.hasOwn(businessAreas,hash)?hash:(['site','config','visao'].includes(hash)?hash:'visao');
@@ -56,7 +56,7 @@ function selectBusinessTab(tab){
  if(!access||!currentArea)return;activeBusinessTab=tab;viewVersion++;
  document.querySelectorAll('[data-business-tab]').forEach(b=>{const on=b.dataset.businessTab===tab;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))});
  document.querySelectorAll('.business-pane').forEach(p=>p.hidden=p.id!=='pane-'+tab);
- ({cash:loadCash,prices:loadPrices,promotions:loadPromos,gallery:loadGallery})[tab]();
+ ({cash:loadCash,prices:loadPrices,promotions:loadPromos,gallery:loadGallery,feedback:loadFeedback})[tab]();
 }
 document.querySelectorAll('[data-business-tab]').forEach(b=>b.addEventListener('click',()=>selectBusinessTab(b.dataset.businessTab)));
 async function loadOverview(){
@@ -114,37 +114,49 @@ $('#exportCash').addEventListener('click',async e=>{
  if(!access||currentArea!==area)return;const blob=new Blob(['\ufeff',lines],{type:'text/csv;charset=utf-8;'}),link=document.createElement('a'),tmp=URL.createObjectURL(blob);link.href=tmp;link.download=area+'-caixa-'+p.start+'-a-'+p.end+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(tmp),1000);
  }catch(err){if(currentArea===area)status($('#cashStatus'),err.message)}finally{btn.disabled=false}
 });
-function resetPrice(){priceEdit=null;$('#priceForm').reset();$('#priceForm').elements.sort_order.value=0;$('#priceFormTitle').textContent='Novo item de catálogo';$('#cancelPrice').hidden=true}
+function resetPrice(){priceEdit=null;clearPriceArt();$('#priceForm').reset();$('#priceForm').elements.sort_order.value=0;$('#priceFormTitle').textContent='Novo item de catálogo';$('#cancelPrice').hidden=true}
 function resetPromo(){promoEdit=null;promoImagePath=null;$('#promoCurrentArt').hidden=true;$('#promoCurrentArt').replaceChildren();$('#promoRemoveArt').hidden=true;$('#promoForm').reset();$('#promoForm').elements.start_on.value=today();$('#promoForm').elements.end_on.value=today();$('#promoFormTitle').textContent='Nova promoção';$('#cancelPromo').hidden=true}
 $('#cancelPrice').addEventListener('click',resetPrice);$('#cancelPromo').addEventListener('click',resetPromo);
 function recordBase(row,subtitle){const card=el('article',undefined,'manager-record'),copy=el('div',undefined,'record-copy');copy.append(el('h3',row.title),el('p',subtitle,'record-subtitle'));if(row.description)copy.append(el('p',row.description));card.append(copy);const actions=el('div',undefined,'record-actions');card.append(actions);return {card,actions}}
 async function fetchRecords(table,area,order='created_at.desc'){return api(tablePath+table+'?select=*&area=eq.'+qs(area)+'&order='+order+'&limit=1000',{auth:true})}
 async function mutateRecord(table,area,id,data,method='PATCH'){const r=await api(tablePath+table+(id?'?id=eq.'+qs(id)+'&area=eq.'+qs(area):''),{method,data,auth:true,prefer:'return=representation'});if(!Array.isArray(r)||r.length!==1)throw Error('Não foi possível confirmar a alteração.');return r[0]}
-function editPrice(row){priceEdit=row.id;const f=$('#priceForm');f.elements.title.value=row.title;f.elements.description.value=row.description;f.elements.price.value=decimal(row.price_cents);f.elements.sort_order.value=row.sort_order;f.elements.published.checked=row.published;$('#priceFormTitle').textContent='Editar preço';$('#cancelPrice').hidden=false;f.elements.title.focus()}
+function editPrice(row){priceEdit=row.id;clearPriceArt();priceImagePath=row.image_path||null;const f=$('#priceForm');f.elements.image.value='';f.elements.remove_image.checked=false;if(priceImagePath){$('#priceCurrentArt').hidden=false;$('#priceRemoveArt').hidden=false;addGalleryThumb($('#priceCurrentArt'),priceImagePath,'Imagem atual',priceBucket)}f.elements.title.value=row.title;f.elements.description.value=row.description;f.elements.price.value=decimal(row.price_cents);f.elements.sort_order.value=row.sort_order;f.elements.published.checked=row.published;$('#priceFormTitle').textContent='Editar serviço';$('#cancelPrice').hidden=false;f.elements.title.focus()}
 function editPromo(row){promoEdit=row.id;promoImagePath=row.image_path||null;const f=$('#promoForm');f.elements.image.value='';f.elements.remove_image.checked=false;const art=$('#promoCurrentArt');art.replaceChildren();art.hidden=!promoImagePath;$('#promoRemoveArt').hidden=!promoImagePath;if(promoImagePath)addGalleryThumb(art,promoImagePath,'Imagem atual',promoBucket);f.elements.title.value=row.title;f.elements.description.value=row.description;f.elements.price.value=decimal(row.price_cents);f.elements.start_on.value=row.start_on;f.elements.end_on.value=row.end_on;f.elements.published.checked=row.published;$('#promoFormTitle').textContent='Editar promoção';$('#cancelPromo').hidden=false;f.elements.title.focus()}
 async function loadRecords(kind){
  const area=currentArea,version=viewVersion,table=kind==='price'?'co_portal_prices':'co_portal_promotions',list=$('#'+kind+'List'),st=$('#'+kind+'Status');if(!area)return;empty(list,'Carregando...');
  try{const rows=await fetchRecords(table,area,kind==='price'?'sort_order.asc,created_at.asc':'start_on.desc,created_at.desc');if(!visibleFor(area,version))return;list.replaceChildren();if(!rows.length){empty(list,kind==='price'?'Nenhum valor cadastrado.':'Nenhuma promoção cadastrada.');return}
-  for(const row of rows){const price=row.price_cents===null?(area==='auto_spa'&&kind==='price'?'A combinar':'Sob consulta'):money(row.price_cents),state=kind==='promo'?(row.published?(today()<row.start_on?'Agendada':today()>row.end_on?'Encerrada':'Ativa'):'Rascunho'):(row.published?'Publicado':'Rascunho');const subtitle=price+' · '+state+(kind==='promo'?' · '+dateLabel(row.start_on)+' a '+dateLabel(row.end_on):'');const {card,actions}=recordBase(row,subtitle);if(kind==='promo'&&row.image_path){const thumb=el('div',undefined,'promo-manager-art');card.prepend(thumb);addGalleryThumb(thumb,row.image_path,'Arte da promoção',promoBucket)}actions.append(buttonFor('Editar',()=>kind==='price'?editPrice(row):editPromo(row)),buttonFor(row.published?'Despublicar':'Publicar',async()=>{try{await mutateRecord(table,area,row.id,{published:!row.published});if(currentArea===area){status(st,'Publicação atualizada.',true);viewVersion++;loadRecords(kind)}}catch(e){status(st,e.message)}}),buttonFor('Excluir',async()=>{if(!confirm('Excluir este item do catálogo?'))return;try{await mutateRecord(table,area,row.id,undefined,'DELETE');if(kind==='promo'&&row.image_path){try{await removeMedia([row.image_path],promoBucket)}catch{}}if(currentArea===area){status(st,'Item removido.',true);kind==='price'?resetPrice():resetPromo();viewVersion++;loadRecords(kind)}}catch(e){status(st,e.message)}},'btn small danger-outline'));list.append(card)}
+  for(const row of rows){const price=row.price_cents===null?(area==='auto_spa'&&kind==='price'?'A combinar':'Sob consulta'):money(row.price_cents),state=kind==='promo'?(row.published?(today()<row.start_on?'Agendada':today()>row.end_on?'Encerrada':'Ativa'):'Rascunho'):(row.published?'Publicado':'Rascunho');const subtitle=price+' · '+state+(kind==='promo'?' · '+dateLabel(row.start_on)+' a '+dateLabel(row.end_on):'');const {card,actions}=recordBase(row,subtitle);if(row.image_path){const thumb=el('div',undefined,kind==='price'?'price-manager-art':'promo-manager-art');card.prepend(thumb);addGalleryThumb(thumb,row.image_path,kind==='price'?'Foto do serviço':'Arte da promoção',kind==='price'?priceBucket:promoBucket)}actions.append(buttonFor('Editar',()=>kind==='price'?editPrice(row):editPromo(row)),buttonFor(row.published?'Despublicar':'Publicar',async()=>{try{await mutateRecord(table,area,row.id,{published:!row.published});if(currentArea===area){status(st,'Publicação atualizada.',true);viewVersion++;loadRecords(kind)}}catch(e){status(st,e.message)}}),buttonFor('Excluir',async()=>{if(!confirm('Excluir este item do catálogo?'))return;try{await mutateRecord(table,area,row.id,undefined,'DELETE');let cleanupWarning=false;if(row.image_path){try{await removeMedia([row.image_path],kind==='price'?priceBucket:promoBucket)}catch{cleanupWarning=true}}if(currentArea===area){status(st,cleanupWarning?'Item removido. A imagem ficou no armazenamento privado.':'Item removido.',true);kind==='price'?resetPrice():resetPromo();viewVersion++;loadRecords(kind)}}catch(e){status(st,e.message)}},'btn small danger-outline'));list.append(card)}
  }catch(e){if(visibleFor(area,version))empty(list,e.message)}
 }
 function loadPrices(){return loadRecords('price')}function loadPromos(){return loadRecords('promo')}
+function clearPricePreview(){if(pricePreviewUrl){URL.revokeObjectURL(pricePreviewUrl);pricePreviewUrl=null}const preview=$('#priceNewArt');if(preview){preview.hidden=true;preview.removeAttribute('src')}}
+function clearPriceArt(){priceImagePath=null;clearPricePreview();const art=$('#priceCurrentArt');if(art){art.hidden=true;art.replaceChildren()}const remove=$('#priceRemoveArt');if(remove)remove.hidden=true}
+$('#priceForm').elements.image.addEventListener('change',e=>{
+ clearPricePreview();const file=e.target.files[0];if(!file)return;
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>15*1024*1024){status($('#priceStatus'),'Escolha JPG, PNG ou WEBP de até 15 MB.');e.target.value='';return}
+ $('#priceForm').elements.remove_image.checked=false;pricePreviewUrl=URL.createObjectURL(file);const preview=$('#priceNewArt');preview.src=pricePreviewUrl;preview.hidden=false;status($('#priceStatus'),'Prévia da nova foto. Clique em Salvar item para publicar a alteração.',true)
+});
+$('#priceForm').elements.remove_image.addEventListener('change',e=>{if(e.target.checked){$('#priceForm').elements.image.value='';clearPricePreview()}});
 async function saveRecord(e,kind){
- e.preventDefault();const form=e.target,area=currentArea,id=kind==='price'?priceEdit:promoEdit,oldArt=kind==='promo'?promoImagePath:null,st=$('#'+kind+'Status'),table=kind==='price'?'co_portal_prices':'co_portal_promotions';if(!access||!area)return;formBusy(form,true);status(st,'Salvando...');
- let newArt=null,recordId=id,attempted=false,saved=false,cleanupWarning=false,changeArt=false;
- try{const f=new FormData(form),title=String(f.get('title')).trim(),description=String(f.get('description')).trim();if(!title)throw Error('Informe o título.');const data={title,description,price_cents:cents(f.get('price'),true),published:f.get('published')==='on'};
- if(kind==='price')data.sort_order=Number(f.get('sort_order'));else{
-  data.start_on=String(f.get('start_on'));data.end_on=String(f.get('end_on'));if(!data.start_on||data.start_on>data.end_on)throw Error('Informe datas de validade corretas.');
-  if(f.get('image')?.size){status(st,'Preparando e enviando imagem...');newArt=await uploadImage(f.get('image'),area,promoBucket);data.image_path=newArt;changeArt=true}
+ e.preventDefault();const form=e.target,area=currentArea,isPrice=kind==='price',id=isPrice?priceEdit:promoEdit,oldArt=isPrice?priceImagePath:promoImagePath,mediaBucket=isPrice?priceBucket:promoBucket,st=$('#'+kind+'Status'),table=isPrice?'co_portal_prices':'co_portal_promotions';
+ if(!access||!area)return;formBusy(form,true);status(st,'Salvando...');
+ let newArt=null,recordId=id,attempted=false,saved=false,changeArt=false,data,cleanupWarning=false;
+ const sameForm=()=>access&&currentArea===area&&(isPrice?priceEdit:promoEdit)===id;
+ const clearOld=async()=>{if(changeArt&&oldArt&&oldArt!==newArt){try{await removeMedia([oldArt],mediaBucket)}catch{cleanupWarning=true}}};
+ const finish=()=>{if(sameForm()){isPrice?resetPrice():resetPromo();status(st,cleanupWarning?'Salvo. A imagem anterior permaneceu no armazenamento privado.':'Salvo com sucesso.',true)}if(access&&currentArea===area&&activeBusinessTab===(isPrice?'prices':'promotions')){viewVersion++;loadRecords(kind)}};
+ try{
+  const f=new FormData(form),title=String(f.get('title')).trim(),description=String(f.get('description')).trim();if(!title)throw Error('Informe o título.');
+  data={title,description,price_cents:cents(f.get('price'),true),published:f.get('published')==='on'};
+  if(isPrice)data.sort_order=Number(f.get('sort_order'));else{data.start_on=String(f.get('start_on'));data.end_on=String(f.get('end_on'));if(!data.start_on||data.start_on>data.end_on)throw Error('Informe datas de validade corretas.')}
+  if(f.get('image')?.size){status(st,'Preparando e enviando imagem...');newArt=await uploadImage(f.get('image'),area,mediaBucket);data.image_path=newArt;changeArt=true}
   else if(f.get('remove_image')==='on'){data.image_path=null;changeArt=true}
-  if(!id){recordId=crypto.randomUUID();data.id=recordId}
- }
- if(!id)data.area=area;attempted=true;await mutateRecord(table,area,id,data,id?'PATCH':'POST');saved=true;
- if(changeArt&&oldArt&&oldArt!==newArt){try{await removeMedia([oldArt],promoBucket)}catch{cleanupWarning=true}}
- if(currentArea===area&&access){kind==='price'?resetPrice():resetPromo();status(st,cleanupWarning?'Salvo. A imagem anterior permaneceu no armazenamento privado.':'Salvo com sucesso.',true);viewVersion++;loadRecords(kind)}
+  if(!id){recordId=crypto.randomUUID();data.id=recordId;data.area=area}
+  attempted=true;await mutateRecord(table,area,id,data,id?'PATCH':'POST');saved=true;await clearOld();finish();
  }catch(err){
-  if(newArt&&!saved&&access){let known=!attempted,referenced=false;if(attempted){try{const rows=await api(tablePath+table+'?select=image_path&id=eq.'+qs(recordId)+'&area=eq.'+qs(area),{auth:true});known=true;referenced=rows.some(r=>r.image_path===newArt)}catch{}}if(known&&!referenced){try{await removeMedia([newArt],promoBucket)}catch{}}if(known&&referenced&&currentArea===area){resetPromo();viewVersion++;loadRecords(kind);status(st,'Salvo com sucesso.',true);return}}
-  if(currentArea===area)status(st,err.message)
+  let known=!attempted,referenced=false;if(attempted&&access){try{const rows=await api(tablePath+table+'?select=*&id=eq.'+qs(recordId)+'&area=eq.'+qs(area),{auth:true});known=true;referenced=!!newArt&&rows.some(r=>r.image_path===newArt);saved=rows.length===1&&Object.keys(data).every(k=>String(rows[0][k]??'')===String(data[k]??''));}catch{}}
+  if(saved){await clearOld();finish();return}
+  if(newArt&&known&&!referenced){try{await removeMedia([newArt],mediaBucket)}catch{}}
+  if(sameForm())status(st,err.message+(known?'':' Atualize o catálogo antes de tentar novamente.'))
  }finally{formBusy(form,false)}
 }
 $('#priceForm').addEventListener('submit',e=>saveRecord(e,'price'));$('#promoForm').addEventListener('submit',e=>saveRecord(e,'promo'));
@@ -180,3 +192,25 @@ async function loadProfile(){
  }catch(err){if(access&&routeName==='site'&&version===viewVersion)status(st,err.message)}
 }
 $('#profileForm').addEventListener('submit',async e=>{e.preventDefault();const form=e.target;formBusy(form,true);try{const f=new FormData(form),data={};for(const key of ['headline','intro','purpose','vision','values_text'])data[key]=String(f.get(key)).trim();const r=await api(tablePath+'co_portal_home_profile?singleton=eq.true',{method:'PATCH',data,auth:true,prefer:'return=representation'});if(r.length!==1)throw Error('Alteração não confirmada.');status($('#profileStatus'),'Apresentação publicada.',true)}catch(err){status($('#profileStatus'),err.message)}finally{formBusy(form,false)}});
+
+const feedbackStates={pending:'Aguardando revisão',published:'Publicado',archived:'Arquivado'};
+async function loadFeedback(){
+ const area=currentArea,version=viewVersion,list=$('#feedbackList'),st=$('#feedbackStatus'),filter=$('#feedbackFilter').value;
+ if(!area)return;empty(list,'Carregando avaliações...');status(st,'');
+ try{
+  const query=tablePath+'co_portal_feedback?select=id,area,display_name,rating,message,consent_to_publish,status,created_at&area=eq.'+qs(area)+(filter==='all'?'':'&status=eq.'+qs(filter))+'&order=created_at.desc&limit=200';
+  const rows=await api(query,{auth:true});if(!visibleFor(area,version))return;
+  list.replaceChildren();if(!rows.length){empty(list,'Nenhuma avaliação nesta categoria.');return}
+  for(const row of rows){
+   const {card,actions}=recordBase({title:row.display_name||'Cliente anônimo',description:row.message},'★'.repeat(row.rating)+'☆'.repeat(5-row.rating)+'  '+row.rating+'/5 · '+feedbackStates[row.status]+' · '+dateLabel(row.created_at.slice(0,10)));
+   card.classList.add('feedback-admin-card');card.querySelector('.record-copy').append(el('p',row.consent_to_publish?'Cliente autorizou publicação.':'Feedback privado: publicação não autorizada.','feedback-consent-note'));
+   const change=async next=>{actions.querySelectorAll('button').forEach(b=>b.disabled=true);try{await mutateRecord('co_portal_feedback',area,row.id,{status:next});if(access&&currentArea===area&&activeBusinessTab==='feedback'){viewVersion++;loadFeedback();status(st,next==='published'?'Avaliação publicada.':next==='archived'?'Avaliação arquivada.':'Avaliação devolvida para revisão.',true)}}catch(e){if(currentArea===area)status(st,e.message);actions.querySelectorAll('button').forEach(b=>b.disabled=false)}};
+   if(row.consent_to_publish&&row.status!=='published')actions.append(buttonFor('Publicar avaliação',()=>change('published'),'btn small primary'));
+   if(row.status==='published')actions.append(buttonFor('Retirar do site',()=>change('pending')));
+   if(row.status!=='archived')actions.append(buttonFor('Arquivar',()=>change('archived')));
+   if(row.status==='archived')actions.append(buttonFor('Reabrir revisão',()=>change('pending')));
+   list.append(card)
+  }
+ }catch(e){if(visibleFor(area,version))empty(list,e.message)}
+}
+$('#feedbackFilter').addEventListener('change',()=>{if(currentArea&&activeBusinessTab==='feedback'){viewVersion++;loadFeedback()}});
