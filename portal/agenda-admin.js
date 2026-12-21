@@ -14,7 +14,7 @@ async function agendaApi(action,data={}){
 }
 function clearAgenda(){
  aspaVersion++;aspaServices=[];aspaManualPending=null;aspaDialogAction=null;
- for(const id of ['agendaTimeline','agendaMetrics','agendaPayments','agendaReview','agendaServiceRules','agendaManualDates','agendaActionFields'])ag(id)?.replaceChildren();
+ for(const id of ['agendaTimeline','agendaMetrics','agendaClubSummary','agendaClubMembers','agendaPayments','agendaReview','agendaServiceRules','agendaManualDates','agendaActionFields'])ag(id)?.replaceChildren();
  ag('agendaManualForm')?.reset();ag('agendaManualService')?.replaceChildren();ag('agendaDay').value='';
  if(ag('agendaActionDialog')?.open)ag('agendaActionDialog').close();
 }
@@ -67,13 +67,16 @@ function recoverOrder(o){const wrap=el('div');agendaSlotFields(wrap,o.visits,tod
 function verifyOrder(o){agendaDialog('Conferir pagamento InfinitePay','Informe o identificador da transação e o código da cobrança disponíveis no retorno/comprovante da InfinitePay. A aprovação é consultada na operadora.',[agLabeled('text','transaction','Transaction NSU',o.provider_transaction||o.reconciliation?.transaction_nsu||''),agLabeled('text','slug','Slug da cobrança',o.provider_slug||o.reconciliation?.invoice_slug||'')],f=>agendaApi('admin_verify',{id:o.id,transaction:String(f.get('transaction')).trim(),slug:String(f.get('slug')).trim()}),'Conferir pagamento')}
 function openManual(slot){if(!aspaServices.length)return;const day=ag('agendaDay').value;if(day<today()){status(ag('agendaStatus'),'Selecione hoje ou uma data futura.');return}agendaSlotFields(ag('agendaManualDates'),aspaServices.find(s=>s.id===ag('agendaManualService').value)?.visits||1,day,slot);ag('agendaManualForm').scrollIntoView({behavior:'smooth',block:'center'});ag('agendaManualForm').elements.customer_name.focus()}
 function blockSlot(slot){const l=agLabeled('text','reason','Motivo (opcional)','');l.querySelector('input').required=false;l.querySelector('input').maxLength=160;agendaDialog('Bloquear horário','O horário ficará indisponível no site e na agenda manual.',[l],f=>agendaApi('block',{day:ag('agendaDay').value,slot,reason:String(f.get('reason')||'')}),'Bloquear')}
+function linkClubOrder(o){agendaDialog('Vincular atendimento ao Club','Confira a identidade do cliente e use o código que aparece no portal. O vínculo é permanente nesta versão. Não altera o pagamento.',[agLabeled('text','member_code','Código de cliente Club','')],f=>agendaApi('club_admin_link',{id:o.id,member_code:String(f.get('member_code')).trim()}),'Vincular cliente')}
+function renderClub(data){const summary=ag('agendaClubSummary'),list=ag('agendaClubMembers');summary.replaceChildren();list.replaceChildren();if(!data){list.append(el('p','Club temporariamente indisponível.','muted'));return}for(const [label,n] of [['Contas',data.members],['Indicações confirmadas',data.confirmed],['Aguardando pagamento',data.pending]]){const card=el('article',undefined,'metric-card');card.append(el('span',label),el('strong',String(n)));summary.append(card)}if(!data.member_rows.length)list.append(el('p','Nenhum cliente Club registrado.','muted'));for(const m of data.member_rows){const card=el('article',undefined,'manager-record');card.append(el('h3',m.name),el('p','Código: '+m.code,'agenda-help'),el('p',m.confirmed+' indicações confirmadas · '+Math.floor(m.confirmed/4)+' bônus conquistados · '+m.used+' agendados/utilizados · '+Math.max(0,Math.floor(m.confirmed/4)-m.used)+' disponíveis','agenda-help'));list.append(card)}}
 function renderTimeline(data){
- const list=ag('agendaTimeline');list.replaceChildren();const slotMap=new Map(data.slots.map(s=>[s.slot,s]));let free=0,reserved=0,held=0,done=0;
+ const list=ag('agendaTimeline');list.replaceChildren();const slotMap=new Map(data.slots.map(s=>[s.slot,s]));const clubSlots=new Map((data.club?.bonuses||[]).map(b=>[b.slot_id,b]));let free=0,reserved=0,held=0,done=0;
  aspaTimes.forEach((t,i)=>{
   const slot=slotMap.get(i),card=el('article',undefined,'agenda-slot-row '+(slot?'agenda-'+slot.state:'agenda-free'));
   const time=el('div',undefined,'agenda-hour');time.append(el('strong',t),el('span',slot?aspaStateNames[slot.state]:'Livre','agenda-state'));card.append(time);
   const content=el('div',undefined,'agenda-slot-copy');
   if(!slot){free++;content.append(el('h3','Horário disponível'));content.append(agendaButtons([['Agendar',()=>openManual(i),'btn small primary'],['Bloquear',()=>blockSlot(i)]]));}
+  else if(slot.state==='blocked'&&clubSlots.has(slot.id)){const b=clubSlots.get(slot.id);content.append(el('h3',b.customer_name+' · Limpeza bônus Club'),el('p',b.vehicle+' · +'+b.phone,'agenda-help'),el('p',b.state==='completed'?'Concluída · R$ 0,00':'Resgate confirmado · R$ 0,00','agenda-help'));if(b.state==='completed'){done++}else{reserved++;content.append(agendaButtons([['Concluir bônus',()=>confirmAgenda('Concluir limpeza bônus','Confirme apenas após realizar o atendimento.','club_admin_complete_bonus',{id:b.id},'Concluir'),'btn small primary'],['Cancelar bônus',()=>confirmAgenda('Cancelar limpeza bônus','O horário será liberado e o bônus ficará disponível se houver saldo.','club_admin_cancel_bonus',{id:b.id},'Cancelar')]]))}}
   else if(slot.state==='blocked'){content.append(el('h3',slot.reason||'Bloqueado'),agendaButtons([['Desbloquear',()=>confirmAgenda('Desbloquear horário','O horário ficará disponível novamente.','unblock',{slot_id:slot.id},'Desbloquear')]]));}
   else if(slot.order){
    const o=slot.order;content.append(el('h3',o.customer_name));for(const line of agendaOrderDetails(o).slice(1))content.append(el('p',line,'agenda-help'));
@@ -84,7 +87,7 @@ function renderTimeline(data){
    if(slot.state==='completed')done++;
    if(o.source==='manual'&&o.payment_state==='pending'&&o.state==='active')actions.push(['Registrar recebimento',()=>receiveOrder(o),'btn small primary']);
    if(o.payment_state==='paid'&&slot.state==='completed')actions.push(['Registrar estorno realizado',()=>refundOrder(o)]);
-   if(actions.length)content.append(agendaButtons(actions));
+   actions.push(['Vincular ao Club',()=>linkClubOrder(o)]);if(actions.length)content.append(agendaButtons(actions));
   }
   card.append(content);list.append(card)
  });
@@ -94,7 +97,7 @@ function renderOrders(rows,target,review){target.replaceChildren();if(!rows.leng
  rows.forEach(o=>{const card=el('article',undefined,'manager-record'),copy=el('div',undefined,'record-copy');copy.append(el('h3',o.customer_name+' · '+o.service_title),el('p',money(o.amount_cents)+' · '+aspaStateNames[o.state]+' · '+aspaPaymentNames[o.payment_state],'record-subtitle'),el('p',o.vehicle+' · +'+o.phone),el('p','Pedido: '+o.id,'agenda-help'));if(Number(o.headlight_addon_cents)>0)copy.append(el('p','Adicional: Polimento de faróis · '+money(o.headlight_addon_cents),'agenda-help'));
  if(!review){const q=o.reconciliation;const msg=!q?'Sem retorno identificável da InfinitePay. Aguardando aviso ou comprovante.':q.state==='review'?'Conciliação exige revisão após as tentativas automáticas.':q.state==='pending'?'Verificação automática na fila · '+q.attempts+' tentativa(s).':'Referência encerrada. Confira o pagamento no provedor.';copy.append(el('p',msg,'agenda-help'));}
  const actions=review?[...(o.state==='review'?[['Remarcar sem cobrar novamente',()=>recoverOrder(o),'btn small primary']]:[]),['Registrar estorno realizado',()=>refundOrder(o)]]:[['Conferir pagamento',()=>verifyOrder(o),'btn small']];
- card.append(copy,agendaButtons(actions));target.append(card)})
+ actions.push(['Vincular ao Club',()=>linkClubOrder(o)]);card.append(copy,agendaButtons(actions));target.append(card)})
 }
 function renderRules(){
  const root=ag('agendaServiceRules');root.replaceChildren();for(const s of aspaServices){const form=el('form',undefined,'manager-record agenda-rule');const title=el('h3',s.title+' · '+(s.price_cents==null?'Sob consulta':money(s.price_cents)));
@@ -105,9 +108,9 @@ function renderRules(){
  }}
 async function loadAgenda(preserve=true){
  if(!aspaShown())return;const v=++aspaVersion,st=ag('agendaStatus'),day=ag('agendaDay');if(!day.value)day.value=today();status(st,'Carregando agenda...');
- try{const [cfg,data]=await Promise.all([agendaApi('admin_config'),agendaApi('admin_day',{day:day.value})]);if(!aspaShown()||v!==aspaVersion)return;
+ try{const [cfg,data,clubData]=await Promise.all([agendaApi('admin_config'),agendaApi('admin_day',{day:day.value}),agendaApi('club_admin_summary',{day:day.value}).catch(()=>null)]);data.club=clubData;if(!aspaShown()||v!==aspaVersion)return;
   aspaKey=cfg.key_configured;aspaOnline=cfg.enabled;aspaServices=cfg.services;const toggle=ag('agendaOnlineToggle');toggle.disabled=!aspaKey;toggle.textContent=aspaOnline?'Pausar reservas online':'Ativar reservas online';ag('agendaConnectionText').textContent=!aspaKey?'A chave da InfinitePay ainda não foi detectada no servidor.':aspaOnline?'Reservas online ativadas. Pagamentos confirmados pela InfinitePay.':'Chave configurada. Reservas online pausadas.';
-  setupManual(preserve);renderRules();renderTimeline(data);renderOrders(data.payments||[],ag('agendaPayments'),false);renderOrders(data.review||[],ag('agendaReview'),true);status(st,data.reconciliation_unavailable?'Agenda disponível; fila de conciliação temporariamente indisponível.':'Agenda atualizada.',!data.reconciliation_unavailable);
+  setupManual(preserve);renderRules();renderTimeline(data);renderClub(clubData);renderOrders(data.payments||[],ag('agendaPayments'),false);renderOrders(data.review||[],ag('agendaReview'),true);status(st,data.reconciliation_unavailable?'Agenda disponível; fila de conciliação temporariamente indisponível.':'Agenda atualizada.',!data.reconciliation_unavailable);
  }catch(err){if(aspaShown()&&v===aspaVersion)status(st,err.message)}
 }
 ag('agendaOnlineToggle').addEventListener('click',()=>{if(!aspaKey)return;confirmAgenda(aspaOnline?'Pausar reservas online':'Ativar reservas online',aspaOnline?'Novas reservas online serão suspensas. Pagamentos e reservas existentes continuam válidos.':'O site passará a aceitar reservas pagas pela InfinitePay. Confirme se a chave é da sua conta.','toggle',{enabled:!aspaOnline},aspaOnline?'Pausar':'Ativar')});

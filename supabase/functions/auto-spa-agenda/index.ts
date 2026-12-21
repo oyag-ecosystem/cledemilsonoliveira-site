@@ -26,6 +26,21 @@ async function queue(action:string,data:Record<string,unknown>={}){
  if(!r.ok)throw new ApiError(b.code==="P0001"&&typeof b.message==="string"?b.message:"Não foi possível registrar a verificação. Tente novamente.",b.code==="P0001"?409:503);
  return b;
 }
+async function club(action:string,data:Record<string,unknown>,actor:string){
+ const r=await jsonFetch(base+"/rest/v1/rpc/co_aspa_club",{method:"POST",headers:dbHeaders(),body:JSON.stringify({p_action:action,p_data:data,p_actor:actor})});
+ const b=await r.json().catch(()=>({}));
+ if(!r.ok)throw new ApiError(b.code==="P0001"&&typeof b.message==="string"?b.message:"Não foi possível concluir a operação do Club.",b.code==="P0001"?409:503);
+ return b;
+}
+async function clubUser(req:Request){
+ const auth=req.headers.get("Authorization")||"";
+ if(!/^Bearer [A-Za-z0-9_.-]+$/.test(auth))throw new ApiError("Entre na sua conta do Club.",401);
+ const r=await jsonFetch(base+"/auth/v1/user",{headers:{apikey:pubKey,Authorization:auth}});
+ if(!r.ok)throw new ApiError("Entre novamente na sua conta do Club.",401);
+ const u=await r.json();
+ if(!uuid(u.id)||u.is_anonymous===true||!u.email_confirmed_at||!u.email)throw new ApiError("Confirme seu e-mail para usar o Club.",403);
+ return u.id;
+}
 async function authorized(req:Request){
  const auth=req.headers.get("Authorization")||"";
  if(!/^Bearer [A-Za-z0-9_.-]+$/.test(auth))throw new ApiError("Entre novamente na Central.",401);
@@ -124,6 +139,14 @@ Deno.serve(async req=>{
   }
   const action=body.action;
   if(action==="reconcile_worker")return send(await reconcileWorker(body.secret));
+  if(["club_dashboard","club_book_bonus","club_cancel_bonus"].includes(action)){
+   const member=await clubUser(req);
+   const op=action.slice(5);
+   if(op==="book_bonus"&&!uuid(body.id))throw new ApiError("Reserva inválida.");
+   if(op==="cancel_bonus"&&!uuid(body.id))throw new ApiError("Reserva inválida.");
+   const data=op==="book_bonus"?{id:body.id,day:body.day,slot:body.slot,customer_name:body.customer_name,phone:phone(body.phone),vehicle:body.vehicle}:op==="cancel_bonus"?{id:body.id}:{};
+   return send(await club(op,data,member));
+  }
   if(action==="config"){
    const d=await rpc("config");return send({...d,enabled:d.enabled&&payReady()});
   }
@@ -142,7 +165,10 @@ Deno.serve(async req=>{
    if(!uuid(body.id)||!uuid(body.token)||!uuid(body.service_id)||!Number.isSafeInteger(body.expected_cents))throw new ApiError("Confira o serviço e os horários.");
    if(body.headlight_addon===true&&!uuid(body.quote_id))throw new ApiError("Oferta indisponível.");
    const data={id:body.id,token:body.token,service_id:body.service_id,expected_cents:body.expected_cents,headlight_addon:body.headlight_addon===true,quote_id:body.headlight_addon===true?body.quote_id:null,slots:body.slots,customer_name:body.customer_name,phone:phone(body.phone),vehicle:body.vehicle,fingerprint:await fingerprint(req)};
-   const r=await rpc("reserve",data),o=r.order;
+   const hasAccount=!!req.headers.get("Authorization");
+   if(body.referral_code!=null&&!uuid(body.referral_code))throw new ApiError("Link de indicação inválido.");
+   if(body.referral_code&&!hasAccount)throw new ApiError("Entre na conta do Club para registrar a indicação.",401);
+   const r=hasAccount?await club("reserve",{...data,referral_code:body.referral_code||null},await clubUser(req)):await rpc("reserve",data),o=r.order;
    if(o.state!=="hold"||new Date(o.checkout_expires).getTime()<=Date.now())throw new ApiError("Esta reserva expirou. Escolha outro horário.",409);
    if(o.checkout_url)return send({id:o.id,expires:o.checkout_expires,url:checkoutUrl(o.checkout_url)});
    if(!r.created)throw new ApiError("A cobrança está sendo preparada. Confira o status da reserva antes de tentar novamente.",409);
@@ -155,9 +181,14 @@ Deno.serve(async req=>{
    await rpc("save_link",{id:o.id,url:link});
    return send({id:o.id,expires:o.checkout_expires,url:link});
   }
-  const adminActions=["admin_day","admin_config","toggle","rule","manual","block","unblock","move","complete","cancel","pay","refund","recover","admin_verify"];
+  const adminActions=["admin_day","admin_config","toggle","rule","manual","block","unblock","move","complete","cancel","pay","refund","recover","admin_verify","club_admin_summary","club_admin_link","club_admin_complete_bonus","club_admin_cancel_bonus"];
   if(!adminActions.includes(action))throw new ApiError("Operação inválida.",404);
   const actor=await authorized(req);
+  if(action.startsWith("club_admin_")){
+   if(action==="club_admin_link"&&(!uuid(body.id)||!uuid(body.member_code)))throw new ApiError("Confira o código do cliente.");
+   if(["club_admin_complete_bonus","club_admin_cancel_bonus"].includes(action)&&!uuid(body.id))throw new ApiError("Reserva inválida.");
+   return send(await club(action.slice(5),body,actor));
+  }
   if(action==="admin_config"){const d=await rpc("config",{},actor);return send({...d,key_configured:payReady()})}
   if(action==="toggle"&&body.enabled===true&&!payReady())throw new ApiError("Configure primeiro a chave da InfinitePay.",409);
   if(action==="admin_day"){
