@@ -135,7 +135,7 @@ async function verifyReturn(){
  showResult('Verificando pagamento','Aguarde a validação da InfinitePay.');$('retryVerify').hidden=true;
  try{const result=await call('verify',{...a,transaction:tx,slug});if(result.paid&&result.state==='active'){showResult('Reserva confirmada!','Seu pagamento foi aprovado e os horários estão reservados. Guarde o comprovante da InfinitePay.');storageClear();history.replaceState({},'',location.pathname+'?retorno=1');}
  else if(result.paid){showResult('Pagamento recebido','O horário precisa de revisão. Fale com o atendimento para combinar a próxima etapa.');storageClear()}
- else{showResult('Pagamento em verificação','Ainda não recebemos a aprovação. Confira novamente em alguns instantes.');$('retryVerify').hidden=false}
+ else{showResult('Pagamento em verificação','Ainda não recebemos a aprovação. O sistema reconsulta os dados recebidos automaticamente. Confira novamente em alguns instantes.');$('retryVerify').hidden=false}
  }catch(e){showResult('Não foi possível verificar agora','A confirmação poderá chegar automaticamente. Confira novamente ou fale com o atendimento.');$('retryVerify').hidden=false}
 }
 $('retryVerify').addEventListener('click',verifyReturn);

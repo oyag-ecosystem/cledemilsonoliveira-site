@@ -8,6 +8,7 @@ const payReady=()=>/^inchk_\S{8,}$/.test(getPayKey());
 const origins=new Set(["https://cledemilsonoliveira.com","https://www.cledemilsonoliveira.com"]);
 const canonical="https://cledemilsonoliveira.com";
 const api="https://api.checkout.infinitepay.io";
+const handle="autospaoliveira";
 const uuid=(s:unknown)=>typeof s==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 const ref=(s:unknown)=>typeof s==="string"&&/^[A-Za-z0-9_.-]{1,150}$/.test(s);
 const dbHeaders=()=>({apikey:dbKey,...(dbKey.startsWith("eyJ")?{Authorization:"Bearer "+dbKey}:{}),"Content-Type":"application/json"});
@@ -17,6 +18,12 @@ async function rpc(action:string,data:Record<string,unknown>={},actor:string|nul
  const r=await jsonFetch(base+"/rest/v1/rpc/co_aspa_agenda",{method:"POST",headers:dbHeaders(),body:JSON.stringify({p_action:action,p_data:data,p_actor:actor})});
  const b=await r.json().catch(()=>({}));
  if(!r.ok)throw new ApiError(b.code==="P0001"&&typeof b.message==="string"?b.message:"Não foi possível concluir a operação. Confira os horários e tente novamente.",b.code==="P0001"?409:503);
+ return b;
+}
+async function queue(action:string,data:Record<string,unknown>={}){
+ const r=await jsonFetch(base+"/rest/v1/rpc/co_aspa_payment_queue",{method:"POST",headers:dbHeaders(),body:JSON.stringify({p_action:action,p_data:data})});
+ const b=await r.json().catch(()=>({}));
+ if(!r.ok)throw new ApiError(b.code==="P0001"&&typeof b.message==="string"?b.message:"Não foi possível registrar a verificação. Tente novamente.",b.code==="P0001"?409:503);
  return b;
 }
 async function authorized(req:Request){
@@ -42,17 +49,56 @@ async function pay(path:string,data:Record<string,unknown>){
  if(!r.ok)throw new ApiError("Não foi possível comunicar com a InfinitePay. Tente novamente mais tarde.",502);
  return await r.json();
 }
-async function validatePayment(id:unknown,token:unknown,tx:unknown,slug:unknown,actor:string|null=null){
+async function paymentOrder(id:unknown,token:unknown,tx:unknown,slug:unknown,actor:string|null=null){
  if(!uuid(id)||!ref(tx)||!ref(slug)||(!actor&&!uuid(token)))throw new ApiError("Dados do pagamento incompletos.");
  const o=await rpc("provider_order",{id});
  if(o.source!=="online"||(!actor&&o.token!==token))throw new ApiError("Reserva não encontrada.",404);
+ return o;
+}
+async function confirmPayment(id:string,tx:string,slug:string){
+ const o=await rpc("provider_order",{id});
+ if(o.source!=="online")throw new ApiError("Reserva inválida.",404);
  if(o.payment_state==="refunded")return {state:"cancelled",paid:false,refunded:true};
- if(o.payment_state==="paid"&&o.provider_transaction===tx)return {state:o.state,paid:true};
- // Webhook payload and browser redirect are hints, never payment evidence.
- const p=await pay("/payment_check",{order_nsu:id,transaction_nsu:tx,slug});
+ if(o.payment_state==="paid"){
+  if(o.provider_transaction!==tx)throw new ApiError("Transação divergente. Solicite atendimento.",409);
+  return {state:o.state,paid:true};
+ }
+ // Webhook payload and redirect are hints, never payment evidence.
+ const p=await pay("/payment_check",{handle,order_nsu:id,transaction_nsu:tx,slug});
  if(p.success!==true||p.paid!==true)return {state:o.state,paid:false};
  if(!Number.isSafeInteger(p.amount)||p.amount!==Number(o.amount_cents)||!Number.isSafeInteger(p.paid_amount)||p.paid_amount<p.amount||!["pix","credit_card"].includes(p.capture_method))throw new ApiError("Pagamento divergente. Solicite atendimento.",409);
  return await rpc("verified_payment",{id,amount:p.amount,paid_amount:p.paid_amount,transaction:tx,slug,method:p.capture_method});
+}
+async function validatePayment(id:unknown,token:unknown,tx:unknown,slug:unknown,actor:string|null=null){
+ const o=await paymentOrder(id,token,tx,slug,actor);
+ if(o.payment_state!=="pending")return await confirmPayment(id as string,tx as string,slug as string);
+ // Persist the references BEFORE any unreliable external request. Admin can explicitly verify
+ // an additional reference after the automatic queue's bounded per-order limit is reached.
+ let saved:any;
+ try{saved=await queue("enqueue",{id,transaction:tx,slug})}catch(e){if(!actor||!(e instanceof ApiError)||e.message!=="Muitas referências. Solicite atendimento")throw e}
+ const result=await confirmPayment(id as string,tx as string,slug as string);
+ if(saved?.job_id&&(result.paid||result.refunded))await queue("finish",{job_id:saved.job_id,result:"confirmed"}).catch(()=>{});
+ return result;
+}
+async function acceptWebhook(id:unknown,token:unknown,tx:unknown,slug:unknown){
+ const o=await paymentOrder(id,token,tx,slug);
+ if(o.payment_state!=="pending")return {success:true};
+ await queue("enqueue",{id,transaction:tx,slug});
+ // Acknowledge once the event is durable; the scheduled worker confirms it independently.
+ return {success:true};
+}
+async function reconcileWorker(secret:unknown){
+ if(typeof secret!=="string"||secret.length!==72)throw new ApiError("Acesso não autorizado.",403);
+ let jobs:any[];
+ try{jobs=await queue("claim",{secret})}catch(e){if(e instanceof ApiError&&e.status===409)throw new ApiError("Acesso não autorizado.",403);throw e}
+ const settled=await Promise.allSettled(jobs.map(async j=>{
+  let outcome="pending";
+  try{const p=await confirmPayment(j.order_id,j.transaction_nsu,j.invoice_slug);if(p.paid||p.refunded)outcome="confirmed"}
+  catch(e){outcome=e instanceof ApiError&&e.status===409?"divergent":"provider_unavailable"}
+  await queue("finish",{job_id:j.id,attempt:j.attempts,result:outcome});
+ }));
+ if(settled.some(x=>x.status==="rejected"))throw new ApiError("Reprocessamento incompleto; nova tentativa programada.",503);
+ return {ok:true,checked:jobs.length};
 }
 async function fingerprint(req:Request){
  const ip=(req.headers.get("cf-connecting-ip")||req.headers.get("x-forwarded-for")||"unknown").split(",")[0].trim().slice(0,100);
@@ -74,11 +120,10 @@ Deno.serve(async req=>{
   if(!body||typeof body!=="object"||Array.isArray(body))throw new ApiError("Dados inválidos.");
   const u=new URL(req.url);
   if(u.pathname.endsWith("/webhook")){
-   const verified=await validatePayment(body.order_nsu,u.searchParams.get("token"),body.transaction_nsu,body.invoice_slug||body.slug);
-   if(!verified.paid&&!verified.refunded)throw new ApiError("Pagamento ainda não confirmado.",400);
-   return send({success:true});
+   return send(await acceptWebhook(body.order_nsu,u.searchParams.get("token"),body.transaction_nsu,body.invoice_slug||body.slug));
   }
   const action=body.action;
+  if(action==="reconcile_worker")return send(await reconcileWorker(body.secret));
   if(action==="config"){
    const d=await rpc("config");return send({...d,enabled:d.enabled&&payReady()});
   }
@@ -105,7 +150,7 @@ Deno.serve(async req=>{
    const bump=Number(o.headlight_addon_cents||0);
    const items=[{quantity:1,price:Number(o.amount_cents)-bump,description:"Auto Spa Oliveira - "+o.service_title}];
    if(bump>0)items.push({quantity:1,price:bump,description:"Polimento de faróis - oferta com limpeza avulsa"});
-   const p=await pay("/links",{order_nsu:o.id,items,redirect_url:canonical+"/auto-spa/agendar/?retorno=1",webhook_url:base+"/functions/v1/auto-spa-agenda/webhook?token="+o.token,options:{single_payment:true,valid_until:o.checkout_expires,require_delivery_address:false,payment_methods_enabled:["pix","credit_card"]}});
+   const p=await pay("/links",{handle,order_nsu:o.id,items,redirect_url:canonical+"/auto-spa/agendar/?retorno=1",webhook_url:base+"/functions/v1/auto-spa-agenda/webhook?token="+o.token,options:{single_payment:true,valid_until:o.checkout_expires,require_delivery_address:false,payment_methods_enabled:["pix","credit_card"]}});
    const link=checkoutUrl(p.url);
    await rpc("save_link",{id:o.id,url:link});
    return send({id:o.id,expires:o.checkout_expires,url:link});
@@ -115,6 +160,14 @@ Deno.serve(async req=>{
   const actor=await authorized(req);
   if(action==="admin_config"){const d=await rpc("config",{},actor);return send({...d,key_configured:payReady()})}
   if(action==="toggle"&&body.enabled===true&&!payReady())throw new ApiError("Configure primeiro a chave da InfinitePay.",409);
+  if(action==="admin_day"){
+   const d=await rpc(action,body,actor);
+   try{
+    const jobs=await queue("admin_status",{ids:(d.payments||[]).map((o:any)=>o.id)});
+    const byOrder=new Map(jobs.map((j:any)=>[j.order_id,j]));
+    return send({...d,payments:(d.payments||[]).map((o:any)=>({...o,reconciliation:byOrder.get(o.id)||null}))});
+   }catch{return send({...d,reconciliation_unavailable:true})}
+  }
   if(action==="admin_verify")return send(await validatePayment(body.id,null,body.transaction,body.slug,actor));
   if(action==="manual"){
    if(!uuid(body.id)||!uuid(body.token)||!uuid(body.service_id))throw new ApiError("Confira os dados do atendimento.");
