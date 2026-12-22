@@ -14,16 +14,23 @@ begin
  update public.co_aspa_settings set online_enabled=true where singleton;
  select array[ld+g,ld+g+7,ld+g+14,ld+g+21] into days from generate_series(28,39) g where not exists(select 1 from public.co_aspa_slots s where s.day=any(array[ld+g,ld+g+7,ld+g+14,ld+g+15,ld+g+21]) and s.state in('held','reserved','completed','blocked')) limit 1;
  if days is null or cardinality(days)<4 then raise exception 'Sem dias isolados';end if;
- perform public.co_aspa_club('profile',jsonb_build_object('display_name','Parceiro Teste Rollback','mode','partner','pix_key',gen_random_uuid(),'consent',true),a);
+ perform public.co_aspa_club('profile',jsonb_build_object('display_name','Parceiro Teste Rollback','username','aspa.teste.rollback','mode','partner','pix_key',gen_random_uuid(),'consent',true),a);
  result:=public.co_aspa_club('dashboard','{}',a);codev:=(result->>'member_code')::uuid;
  if result->>'mode'<>'partner' or not (result->>'can_refer')::boolean or (result->>'bonus_available')::int<>0 then raise exception 'Parceiro sem carro não habilitado';end if;
  if (public.co_aspa_club_lookup(codev)->>'name')<>'Parceiro Teste Rollback' then raise exception 'Nome não disponível';end if;
+ if (public.co_aspa_club_lookup_ref('ASPA.TESTE.ROLLBACK')->>'name')<>'Parceiro Teste Rollback' or public.co_aspa_resolve_ref('aspa.teste.rollback')<>codev or public.co_aspa_resolve_ref(codev::text)<>codev or (public.co_aspa_club_lookup_ref('nao-existe-rollback')->>'valid')::boolean then raise exception 'Resolução de link antigo ou amigável incorreta';end if;
+ if result->'profile'->>'username'<>'aspa.teste.rollback' then raise exception 'Nome de usuário ausente no perfil';end if;
+ begin perform public.co_aspa_club('profile',jsonb_build_object('display_name','Teste duplicado','username','ASPA.TESTE.ROLLBACK','mode','partner','consent',true),members[2]);raise exception 'Duplicado aceito';exception when raise_exception then if SQLERRM not like 'Este nome de usuário já está em uso%' then raise;end if;end;
+ begin perform public.co_aspa_club('profile',jsonb_build_object('display_name','Teste reservado','username','admin','mode','partner','consent',true),members[2]);raise exception 'Reservado aceito';exception when raise_exception then if SQLERRM not like 'Escolha um nome de usuário%' then raise;end if;end;
+ begin perform public.co_aspa_club('profile',jsonb_build_object('display_name','Parceiro Teste Rollback','username','outro.nome','mode','partner','consent',true),a);raise exception 'Alteração de nome aceita';exception when raise_exception then if SQLERRM not like 'Seu nome de usuário já está definido%' then raise;end if;end;
+ if has_function_privilege('anon','public.co_aspa_resolve_ref(text)','execute') or has_function_privilege('authenticated','public.co_aspa_club_lookup_ref(text)','execute') then raise exception 'Resolução indevidamente pública';end if;
+ 
  for i in 2..5 loop
    visitsv:=case when i in(2,3) then 4 else 2 end; centsv:=case when visitsv=4 then 20000 else 12500 end; servicev:=case when visitsv=4 then svc else svc2 end; titlev:=case when visitsv=4 then 'Pacote mensal' else 'Pacote quinzenal' end;
    idv:=gen_random_uuid();tok:=gen_random_uuid();phonev:='551498765450'||i::text;platev:='ZZP1D2'||i::text;
    if exists(select 1 from public.co_aspa_orders where phone=phonev or plate=platev) then raise exception 'Dados de teste já usados';end if;
    select jsonb_agg(jsonb_build_object('day',day,'slot',i-2)) into refs from unnest(case when visitsv=4 then days else array[days[1],days[1]+15] end) day;
-   data:=jsonb_build_object('id',idv,'token',tok,'service_id',servicev,'expected_cents',centsv,'headlight_addon',false,'slots',refs,'customer_name','Teste Parceiro Rollback','phone',phonev,'vehicle','Teste','fingerprint','partnertest-'||idv,'referral_code',codev,'plate',platev);
+   data:=jsonb_build_object('id',idv,'token',tok,'service_id',servicev,'expected_cents',centsv,'headlight_addon',false,'slots',refs,'customer_name','Teste Parceiro Rollback','phone',phonev,'vehicle','Teste','fingerprint','partnertest-'||idv,'referral_code',case when i=2 then codev::text else 'aspa.teste.rollback' end,'plate',platev);
    if i=2 then
      begin perform public.co_aspa_club('reserve',data,a);raise exception 'Autoindicação aceita';exception when raise_exception then if SQLERRM not like '%própri%' and SQLERRM not like '%próprio%' then raise;end if;end;
      begin perform public.co_aspa_club('reserve',data-'plate',members[i]);raise exception 'Pacote sem placa aceito';exception when raise_exception then if SQLERRM not like 'Informe a placa%' then raise;end if;end;
