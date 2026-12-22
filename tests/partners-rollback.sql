@@ -49,18 +49,21 @@ begin
      update public.co_aspa_orders set created_at=prevcycle::timestamptz+interval '2 days',paid_at=prevcycle::timestamptz+interval '2 days' where id=idv;
    end if;
    initial:=public.co_aspa_partner_initial_summary(a);
-   if (initial->>'confirmed')::int<>i-1 or (initial->>'available_cents')::int<>((i-1)/4)*7500 then raise exception 'Bônus inicial incorreto/duplicado: %',initial;end if;
+   if (initial->>'confirmed')::int<>i-1 or (initial->>'available_cents')::int<>(case i when 2 then 2500 when 3 then 5000 when 4 then 6563 when 5 then 8126 end) then raise exception 'Bônus inicial incorreto/duplicado: %',initial;end if;
  end loop;
  result:=public.co_aspa_club('dashboard','{}',members[2]);if result->>'referred_by'<>'Parceiro Teste Rollback' or result->'orders'->0->>'plate'<>'ZZP1D22' then raise exception 'Nome/placa não aparece para titular';end if;
- result:=public.co_aspa_club('dashboard','{}',a);if (result->>'bonus_available')::int<>0 or result->'initial'->>'available_cents'<>'7500' or result->'referrals'->0?'plate' then raise exception 'Recompensa dupla, saldo ou privacidade inválida';end if;
+ result:=public.co_aspa_club('dashboard','{}',a);if (result->>'bonus_available')::int<>0 or result->'initial'->>'available_cents'<>'8126' or result->'referrals'->0?'plate' then raise exception 'Recompensa dupla, saldo ou privacidade inválida';end if;
  select * into rec from public.co_aspa_partner_cycles(a) c where c.cycle=cyclev;if rec.confirmed<>0 or rec.available_cents<>0 then raise exception 'Primeiro pacote contou renovação';end if;
  -- Initial reward spans months and pays once. No payout on preparation.
  select count(*) into cash_before from public.co_portal_cash;
- result:=public.co_aspa_club('admin_prepare_pix',jsonb_build_object('member_code',codev,'reward_kind','initial'),owner);prepared_id:=(result->>'id')::uuid;
- if (select count(*) from public.co_portal_cash)<>cash_before then raise exception 'Preparar movimentou caixa';end if;
- perform public.co_aspa_club('admin_record_pix',jsonb_build_object('id',prepared_id,'bank_reference','E'||repeat('7',31),'sent',true),owner);
- perform public.co_aspa_club('admin_record_pix',jsonb_build_object('id',prepared_id,'bank_reference','E'||repeat('7',31),'sent',true),owner);
- if (select count(*) from public.co_portal_cash)<>cash_before+1 or (public.co_aspa_partner_initial_summary(a)->>'paid_cents')::int<>7500 then raise exception 'Bônus não baixado exatamente uma vez';end if;
+ for i in 1..4 loop
+   result:=public.co_aspa_club('admin_prepare_pix',jsonb_build_object('member_code',codev,'reward_kind','initial'),owner);prepared_id:=(result->>'id')::uuid;
+   if (select count(*) from public.co_portal_cash)<>cash_before+i-1 then raise exception 'Preparar movimentou caixa';end if;
+   if not exists(select 1 from public.co_aspa_partner_payouts where id=prepared_id and cardinality(qualifying_orders)=1 and amount_cents in(2500,1563)) then raise exception 'Comissão inicial não individual';end if;
+   perform public.co_aspa_club('admin_record_pix',jsonb_build_object('id',prepared_id,'bank_reference','E'||repeat('7',30)||i::text,'sent',true),owner);
+   perform public.co_aspa_club('admin_record_pix',jsonb_build_object('id',prepared_id,'bank_reference','E'||repeat('7',30)||i::text,'sent',true),owner);
+ end loop;
+ if (select count(*) from public.co_portal_cash)<>cash_before+4 or (public.co_aspa_partner_initial_summary(a)->>'paid_cents')::int<>8126 or (public.co_aspa_partner_initial_summary(a)->>'available_cents')::int<>0 then raise exception 'Comissão não baixada exatamente uma vez';end if;
  -- Simulate all first purchases in previous month, then renew 4 in current month.
  update public.co_aspa_club_attributions set attributed_at=older::timestamptz where referrer_id=a;
  update public.co_aspa_club_profiles set joined_at=older::timestamptz where member_id=a;
