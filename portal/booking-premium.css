@@ -207,3 +207,5 @@
 
 /* Flexible start picker: one select per visit, even when 58 starts are free. */
 .agenda-booking-page .booking-flex-time{grid-column:1/-1;margin:0}.agenda-booking-page .booking-flex-time select{width:100%;min-height:48px}.agenda-booking-page .slot-picker>.agenda-help{margin:0}
+
+.sales-loyalty-visual{flex:0 0 clamp(140px,20vw,224px);max-width:224px;min-width:0;overflow:hidden;border-radius:12px}.sales-loyalty-visual img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain}.sales-loyalty-visual[hidden]{display:none!important}.sales-loyalty-copy{flex:1;min-width:0}.sales-loyalty-copy p+p{margin-top:8px!important}@media(max-width:700px){.sales-loyalty-visual{max-width:260px;width:100%;margin:0 auto 16px}.sales-loyalty-copy{width:100%}}

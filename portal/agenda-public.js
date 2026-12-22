@@ -25,9 +25,9 @@ const standaloneCleaning=()=>services.find(s=>titleIs(s,'limpeza automotiva comp
 const monthlySaving=s=>{const regular=standaloneCleaning();return titleIs(s,'pacote mensal',4)&&regular?Math.max(0,Number(regular.price_cents)*4-Number(s.price_cents)):0};
 function renderSalesHero(s){
  featuredService=s;const monthly=titleIs(s,'pacote mensal',4),fortnight=titleIs(s,'pacote quinzenal',2),price=Number(s.price_cents),head=$('salesHeadline');
- const headline=monthly?['Seu carro bem cuidado ','o mês inteiro.']:fortnight?['Seu carro limpo, ','a cada 15 dias.']:['O cuidado que ','seu veículo merece.'];
+ const headline=monthly?['Seu carro bem cuidado ','o mês inteiro.']:fortnight?['Seu carro limpo, ','no seu ritmo.']:['O cuidado que ','seu veículo merece.'];
  head.replaceChildren(document.createTextNode(headline[0]),el('em',headline[1]));
- $('salesLead').textContent=monthly?'Quatro limpezas completas: brilho por fora, limpeza por dentro e cuidado profissional com cada detalhe. Reserve suas quatro semanas e aproveite a economia.':fortnight?'Duas limpezas automotivas com 15 dias de intervalo. Mantenha seu veículo cuidado com horários reservados de uma só vez.':'Reserve '+s.title.toLowerCase()+' e receba um atendimento individual, com atenção aos detalhes do seu veículo.';
+ $('salesLead').textContent=monthly?'Quatro limpezas completas: brilho por fora, limpeza por dentro e cuidado profissional com cada detalhe. Escolha quatro datas disponíveis e aproveite a economia.':fortnight?'Duas limpezas automotivas em datas à sua escolha. Mantenha seu veículo cuidado com horários reservados de uma só vez.':'Reserve '+s.title.toLowerCase()+' e receba um atendimento individual, com atenção aos detalhes do seu veículo.';
  $('salesOfferLabel').textContent=s.title+' · '+(s.visits>1?s.visits+' atendimentos':'1 atendimento');
  $('salesOfferPrice').textContent=money(price);$('salesOfferPeriod').textContent=monthly?' / pacote mensal':' / serviço'+(fortnight?' (2 atendimentos)':'');
  if(fortnight)$('salesOfferPeriod').textContent=' / pacote quinzenal';
@@ -59,7 +59,7 @@ function storageClear(){try{sessionStorage.removeItem('aspa-booking')}catch{}}
 function safeLink(v){try{const u=new URL(v);if(u.protocol==='https:'&&(u.hostname.endsWith('.infinitepay.io')||u.hostname==='checkout.infinitepay.com.br')&&!u.username&&!u.password)return u.href}catch{}return null}
 // Service media and descriptions come from the same published catalogue managed in the Central.
 function syncServiceCards(){
- const s=svc();const isPackage=Number(s?.visits)>1;syncGuestEmail();$('bookingPlateField').hidden=!isPackage;$('bookingPlate').required=isPackage;$('bookingPlate').disabled=!isPackage;
+ const s=svc();const isPackage=Number(s?.visits)>1;syncGuestEmail();$('bookingPlateField').hidden=false;$('bookingPlate').required=true;$('bookingPlate').disabled=false;
  for(const [id,x] of cardNodes){const selected=id===service.value;x.input.checked=selected;x.label.classList.toggle('is-selected',selected)}
  const detail=s?catalog.get(s.id):null,box=$('bookingIncludes'),copy=$('bookingServiceDetails');
  box.hidden=!detail?.description;copy.textContent=detail?.description||'';box.open=false;
@@ -70,7 +70,7 @@ function renderServiceCards(){
   const label=el('label',undefined,'booking-service-option'),input=el('input');input.type='radio';input.name='booking_service_choice';input.value=s.id;
   const content=el('span',undefined,'booking-service-copy'),monthly=titleIs(s,'pacote mensal',4),fortnight=titleIs(s,'pacote quinzenal',2),saving=monthlySaving(s);
   if(monthly){label.classList.add('sales-featured-plan');content.append(el('span','Fidelidade Premium','sales-plan-tag'))}
-  content.append(el('strong',s.title,'booking-service-title'),el('span',money(s.price_cents),'booking-service-price'),el('small',monthly?'4 limpezas · 4 semanas':fortnight?'2 limpezas · intervalo de 15 dias':s.visits>1?s.visits+' atendimentos':'1 atendimento','booking-service-visits'));
+  content.append(el('strong',s.title,'booking-service-title'),el('span',money(s.price_cents),'booking-service-price'),el('small',monthly?'4 limpezas · datas livres':fortnight?'2 limpezas · datas livres':s.visits>1?s.visits+' atendimentos':'1 atendimento','booking-service-visits'));
   if(saving)content.append(el('small','Economize '+money(saving)+' no pacote','sales-plan-saving'));
   else if(s.visits>1)content.append(el('small',money(Number(s.price_cents)/Number(s.visits))+' por atendimento','sales-plan-unit'));
   const media=el('span',undefined,'booking-service-image');media.hidden=true;
@@ -95,6 +95,7 @@ async function loadCatalogue(){
       const u=new URL(v.startsWith('https://')||v.startsWith('/storage/v1/')?v:'/storage/v1'+(v.startsWith('/')?'':'/')+v,base);
       if(u.origin!==new URL(base).origin||u.protocol!=='https:')return;
       const img=el('img');img.alt='';img.decoding='async';img.width=1080;img.height=1080;img.addEventListener('load',()=>{media.hidden=false},{once:true});img.addEventListener('error',()=>{media.hidden=true},{once:true});media.append(img);img.src=u.href;
+      if(titleIs(services.find(s=>s.id===row.id),'polimento e cristalização',1)){const picture=$('salesLoyaltyImage'),wrap=$('salesLoyaltyVisual');picture.onload=()=>{wrap.hidden=false};picture.onerror=()=>{wrap.hidden=true};picture.src=u.href;}
     }catch{}})();
    }
   }
@@ -144,7 +145,7 @@ function updateSummary(){
 function showError(m){error.textContent=m||''}
 function drawDates(){
  const s=svc();if(!s)return;selected=Array.from({length:s.visits},()=>({day:'',slot:null}));
- dates.replaceChildren();$('bookingServiceInfo').textContent=s.visits===4?'Selecione uma data em cada uma de quatro semanas consecutivas, de segunda a domingo. Pagamento único.':s.visits===2?'Escolha duas datas com 15 dias de intervalo. Pagamento único de '+money(Number(s.price_cents))+'.':'Atendimento individual com duração reservada de 2h30.';
+ dates.replaceChildren();$('bookingServiceInfo').textContent=s.visits>1?'Escolha '+s.visits+' datas diferentes, conforme a disponibilidade, em um intervalo de até 30 dias. Pagamento único de '+money(Number(s.price_cents))+'.':'Atendimento individual com duração reservada de 2h30.';
  for(let n=0;n<s.visits;n++){
   const card=el('div',undefined,'booking-day');
   const title=el('strong',s.visits>1?'Atendimento '+(n+1):'Data e horário');
@@ -153,6 +154,7 @@ function drawDates(){
   card.append(title,input,slots);dates.append(card);
   input.addEventListener('change',async()=>{
    const day=input.value;selected[n]={day,slot:null};updateSummary();slots.replaceChildren(el('p','Consultando horários...','agenda-help'));if(!day)return;
+   const chosenDays=selected.map(x=>x.day).filter(Boolean).sort();if(chosenDays.length>1&&Date.parse(chosenDays.at(-1)+'T00:00:00Z')-Date.parse(chosenDays[0]+'T00:00:00Z')>30*86400000){slots.replaceChildren(el('p','Escolha as datas em um intervalo de até 30 dias.','form-error'));return}
    try{const result=await call('slots',{day});if(input.value!==day||!card.isConnected)return;
     const available=result.filter(v=>v.free);slots.replaceChildren();if(!available.length){slots.append(el('p','Nenhum horário disponível nesta data. Escolha outro dia.','agenda-help'));return}
     const label=el('label','Escolha o horário de início','form-field booking-flex-time'),choose=el('select');choose.required=true;choose.setAttribute('aria-label','Horário do atendimento '+(n+1));choose.append(new Option('Selecione um horário',''));for(const v of available)choose.append(new Option(bookingSlotLabel(v.slot),String(v.slot)));
@@ -192,7 +194,7 @@ form.addEventListener('submit',async e=>{
  syncGuestEmail();if(s.visits>1&&!clubToken&&!$('bookingEmail').checkValidity()){$('bookingEmail').reportValidity();return}
  if(selected.length!==s.visits||selected.some(x=>!x.day||!Number.isInteger(x.slot))){showError('Selecione todos os dias e horários.');return}
  if(new Set(selected.map(x=>x.day)).size!==s.visits){showError('Escolha dias diferentes para o pacote.');return}
- const days=selected.map(x=>x.day).sort(),stamp=x=>Date.parse(x+'T00:00:00Z'),week=x=>stamp(x)-((new Date(stamp(x)).getUTCDay()+6)%7)*86400000;if(s.visits===2&&stamp(days[1])-stamp(days[0])!==15*86400000){showError('As duas datas precisam ter 15 dias de intervalo.');return}if(s.visits===4&&(new Set(days.map(week)).size!==4||week(days[3])-week(days[0])!==21*86400000)){showError('Escolha uma data em cada uma de quatro semanas consecutivas.');return}
+ const days=selected.map(x=>x.day).sort(),stamp=x=>Date.parse(x+'T00:00:00Z');if(stamp(days[days.length-1])-stamp(days[0])>30*86400000){showError('Os atendimentos do pacote devem ocorrer em um intervalo de até 30 dias.');return}
  if($('headlightCheck').checked&&(!offerAvailable||offerDeadline<=performance.now())){updateOfferClock();showError('O prazo da oferta de faróis terminou. Confira o novo total antes de continuar.');return}
  const useAddon=selectedAddOn();const f=new FormData(form),data={guest_email:s.visits>1&&!clubToken?String(f.get('guest_email')||'').trim().toLowerCase():null,service_id:s.id,expected_cents:Number(s.price_cents)+addonAmount(),headlight_addon:useAddon,referral_code:validRef&&s.visits>1?refCode:null,quote_id:useAddon?offerQuoteId:null,slots:selected,customer_name:String(f.get('customer_name')).trim(),phone:String(f.get('phone')),vehicle:String(f.get('vehicle')).trim(),plate:String(f.get('plate')||'').trim().toUpperCase()};
  const sig=JSON.stringify(data);
