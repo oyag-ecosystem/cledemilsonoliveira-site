@@ -10,7 +10,7 @@ async function call(action,data={},clubToken=null){
  const r=await fetch(endpoint,{method:'POST',headers:{apikey:key,'Content-Type':'application/json',...(clubToken?{Authorization:'Bearer '+clubToken}:{})},body:JSON.stringify({action,...data}),cache:'no-store'});
  const b=await r.json().catch(()=>({}));if(r.status===401&&clubToken){window.AutoSpaClub.clear();setupClubBanner()}if(!r.ok)throw Error(b.error||'Não foi possível consultar a agenda.');return b;
 }
-let services=[],today='',selected=[],attempt=null,attemptSig='',busy=false;
+let services=[],today='',selected=[],attempt=null,attemptSig='',busy=false,featuredService=null;
 const catalog=new Map(),cardNodes=new Map();
 let offerMeta=null,offerQuoteId=null,offerDeadline=0,offerAvailable=false,offerLoaded=false,offerLoading=false,offerTimer=null;
 const form=$('publicBooking'),service=$('bookingService'),dates=$('bookingDates'),error=$('bookingError'),params=new URLSearchParams(location.search);
@@ -18,8 +18,37 @@ const refCode=params.has('ref')?params.get('ref'):null;
 let validRef=!!refCode&&(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(refCode)||/^[a-z][a-z0-9._-]{1,28}[a-z0-9]$/i.test(refCode));
 const svc=()=>services.find(s=>s.id===service.value);
 let referralName=null;
+const titleIs=(s,title,visits)=>Number(s?.visits)===visits&&String(s?.title||'').trim().toLowerCase()===title;
+const monthlyOffer=()=>services.find(s=>titleIs(s,'pacote mensal',4));
+const fortnightOffer=()=>services.find(s=>titleIs(s,'pacote quinzenal',2));
+const standaloneCleaning=()=>services.find(s=>titleIs(s,'limpeza automotiva completa',1));
+const monthlySaving=s=>{const regular=standaloneCleaning();return titleIs(s,'pacote mensal',4)&&regular?Math.max(0,Number(regular.price_cents)*4-Number(s.price_cents)):0};
+function renderSalesHero(s){
+ featuredService=s;const monthly=titleIs(s,'pacote mensal',4),fortnight=titleIs(s,'pacote quinzenal',2),price=Number(s.price_cents),head=$('salesHeadline');
+ const headline=monthly?['Seu carro bem cuidado ','o mês inteiro.']:fortnight?['Seu carro limpo, ','a cada 15 dias.']:['O cuidado que ','seu veículo merece.'];
+ head.replaceChildren(document.createTextNode(headline[0]),el('em',headline[1]));
+ $('salesLead').textContent=monthly?'Quatro limpezas completas: brilho por fora, limpeza por dentro e cuidado profissional com cada detalhe. Reserve suas quatro semanas e aproveite a economia.':fortnight?'Duas limpezas automotivas com 15 dias de intervalo. Mantenha seu veículo cuidado com horários reservados de uma só vez.':'Reserve '+s.title.toLowerCase()+' e receba um atendimento individual, com atenção aos detalhes do seu veículo.';
+ $('salesOfferLabel').textContent=s.title+' · '+(s.visits>1?s.visits+' atendimentos':'1 atendimento');
+ $('salesOfferPrice').textContent=money(price);$('salesOfferPeriod').textContent=monthly?' / pacote mensal':' / serviço'+(fortnight?' (2 atendimentos)':'');
+ if(fortnight)$('salesOfferPeriod').textContent=' / pacote quinzenal';
+ $('salesOfferUnit').textContent=s.visits>1?money(price/s.visits)+' por atendimento · pagamento único':'Pagamento antecipado para reserva online';
+ $('salesHeroPrice').hidden=false;
+ const saving=monthlySaving(s);$('salesSavings').hidden=!saving;if(saving){$('salesRegularPrice').textContent=money(Number(standaloneCleaning().price_cents)*4);$('salesSavingsAmount').textContent='Economize '+money(saving)}
+ $('salesPrimary').innerHTML='';$('salesPrimary').append(document.createTextNode(monthly?'Quero meu pacote mensal':fortnight?'Quero meu pacote quinzenal':'Quero reservar meu serviço'),el('span','→'));$('salesPrimary').lastChild.setAttribute('aria-hidden','true');$('salesPrimary').href='#escolher-servico';
+ $('bookingLoyaltyPromo').hidden=!monthlyOffer();
+ const polish=services.find(x=>titleIs(x,'polimento e cristalização',1));$('salesVoucherValue').hidden=!polish;if(polish)$('salesVoucherPrice').textContent=money(Number(polish.price_cents));
+ $('salesCheckoutHeading').hidden=false;$('salesFaq').hidden=false;
+}
+for(const cta of document.querySelectorAll('[data-sales-cta]'))cta.addEventListener('click',e=>{
+ e.preventDefault();const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;const behavior=reduced?'auto':'smooth';
+ if(form.hidden){const target=$('agendaReturn').hidden?$('agendaUnavailable'):$('agendaReturn');target.scrollIntoView({behavior,block:'center'});return}
+ if(attempt){$('checkReservation').scrollIntoView({behavior,block:'center'});return}
+ if(cta.dataset.salesCta==='featured'&&featuredService&&service.value!==featuredService.id){service.value=featuredService.id;service.dispatchEvent(new Event('change'))}
+ $('escolher-servico').scrollIntoView({behavior,block:'start'});
+});
+
 function syncGuestEmail(){const guest=Number(svc()?.visits)>1&&!window.AutoSpaClub?.get();$('bookingEmailField').hidden=!guest;$('bookingEmail').required=guest;$('bookingEmail').disabled=!guest;}
-function setupClubBanner(){const link=$('clubBookingLogin'),message=$('clubBookingMessage');if(params.has('retorno')){$('clubBookingBanner').hidden=true;return}const logged=!!window.AutoSpaClub?.get();link.href='/auto-spa/club/?return=booking'+(validRef?'&ref='+encodeURIComponent(refCode):'');link.textContent=logged?'Minha conta Club':'Já tem conta? Entrar';$('clubBookingRemove').hidden=!refCode;if(refCode){message.textContent=validRef?(referralName?'Indicado por '+referralName+'. ':'Indicação recebida. ')+(logged?'Seu pacote ficará vinculado à conta.':'Contrate seu pacote sem precisar criar conta agora. A indicação será validada após o pagamento e a confirmação da conta.'):'Link de indicação indisponível. Você pode continuar sem indicação.'}else message.textContent=logged?'Conta Club conectada. Seus novos agendamentos serão vinculados automaticamente.':'Contrate seu serviço sem criar conta. Para os pacotes, você poderá acessar sua conta depois.';syncGuestEmail()}
+function setupClubBanner(){const link=$('clubBookingLogin'),message=$('clubBookingMessage');if(params.has('retorno')){$('clubBookingBanner').hidden=true;return}const logged=!!window.AutoSpaClub?.get();$('salesReferral').hidden=!(refCode&&validRef);$('salesReferralName').textContent=referralName?'Indicado por '+referralName:'Indicação recebida';const clean=new URL(location.href);clean.searchParams.delete('ref');$('clubBookingRemove').href=clean.pathname+clean.search;link.href='/auto-spa/club/?return=booking'+(validRef?'&ref='+encodeURIComponent(refCode):'');link.textContent=logged?'Minha conta Club':'Já tem conta? Entrar';$('clubBookingRemove').hidden=!refCode;if(refCode){message.textContent=validRef?(referralName?'Indicado por '+referralName+'. ':'Indicação recebida. ')+(logged?'Seu pacote ficará vinculado à conta.':'Contrate seu pacote sem precisar criar conta agora. A indicação será validada após o pagamento e a confirmação da conta.'):'Link de indicação indisponível. Você pode continuar sem indicação.'}else message.textContent=logged?'Conta Club conectada. Seus novos agendamentos serão vinculados automaticamente.':'Contrate seu serviço sem criar conta. Para os pacotes, você poderá acessar sua conta depois.';syncGuestEmail()}
 
 setupClubBanner();
 window.AutoSpaClub?.restore().then(setupClubBanner).catch(()=>{});
@@ -30,7 +59,7 @@ function storageClear(){try{sessionStorage.removeItem('aspa-booking')}catch{}}
 function safeLink(v){try{const u=new URL(v);if(u.protocol==='https:'&&(u.hostname.endsWith('.infinitepay.io')||u.hostname==='checkout.infinitepay.com.br')&&!u.username&&!u.password)return u.href}catch{}return null}
 // Service media and descriptions come from the same published catalogue managed in the Central.
 function syncServiceCards(){
- const s=svc();const isPackage=Number(s?.visits)>1;syncGuestEmail();$('bookingLoyaltyPromo').hidden=!(Number(s?.visits)===4&&String(s?.title||'').toLowerCase().trim()==='pacote mensal');$('bookingPlateField').hidden=!isPackage;$('bookingPlate').required=isPackage;$('bookingPlate').disabled=!isPackage;
+ const s=svc();const isPackage=Number(s?.visits)>1;syncGuestEmail();$('bookingPlateField').hidden=!isPackage;$('bookingPlate').required=isPackage;$('bookingPlate').disabled=!isPackage;
  for(const [id,x] of cardNodes){const selected=id===service.value;x.input.checked=selected;x.label.classList.toggle('is-selected',selected)}
  const detail=s?catalog.get(s.id):null,box=$('bookingIncludes'),copy=$('bookingServiceDetails');
  box.hidden=!detail?.description;copy.textContent=detail?.description||'';box.open=false;
@@ -39,7 +68,11 @@ function renderServiceCards(){
  const list=$('bookingServiceCards');list.replaceChildren();cardNodes.clear();
  for(const s of services){
   const label=el('label',undefined,'booking-service-option'),input=el('input');input.type='radio';input.name='booking_service_choice';input.value=s.id;
-  const content=el('span',undefined,'booking-service-copy');content.append(el('strong',s.title,'booking-service-title'),el('span',money(s.price_cents),'booking-service-price'),el('small',s.visits>1?s.visits+' atendimentos':'1 atendimento','booking-service-visits'));
+  const content=el('span',undefined,'booking-service-copy'),monthly=titleIs(s,'pacote mensal',4),fortnight=titleIs(s,'pacote quinzenal',2),saving=monthlySaving(s);
+  if(monthly){label.classList.add('sales-featured-plan');content.append(el('span','Fidelidade Premium','sales-plan-tag'))}
+  content.append(el('strong',s.title,'booking-service-title'),el('span',money(s.price_cents),'booking-service-price'),el('small',monthly?'4 limpezas · 4 semanas':fortnight?'2 limpezas · intervalo de 15 dias':s.visits>1?s.visits+' atendimentos':'1 atendimento','booking-service-visits'));
+  if(saving)content.append(el('small','Economize '+money(saving)+' no pacote','sales-plan-saving'));
+  else if(s.visits>1)content.append(el('small',money(Number(s.price_cents)/Number(s.visits))+' por atendimento','sales-plan-unit'));
   const media=el('span',undefined,'booking-service-image');media.hidden=true;
   const mark=el('span',undefined,'booking-service-mark');mark.setAttribute('aria-hidden','true');
   label.append(input,media,content,mark);list.append(label);cardNodes.set(s.id,{label,input,media});
@@ -111,7 +144,7 @@ function updateSummary(){
 function showError(m){error.textContent=m||''}
 function drawDates(){
  const s=svc();if(!s)return;selected=Array.from({length:s.visits},()=>({day:'',slot:null}));
- dates.replaceChildren();$('bookingServiceInfo').textContent=s.visits===4?'Selecione uma data em cada uma de quatro semanas consecutivas, de segunda a domingo. Pagamento único.':s.visits===2?'Escolha duas datas com 15 dias de intervalo. Pagamento único de R$ 125.':'Atendimento individual com duração reservada de 2h30.';
+ dates.replaceChildren();$('bookingServiceInfo').textContent=s.visits===4?'Selecione uma data em cada uma de quatro semanas consecutivas, de segunda a domingo. Pagamento único.':s.visits===2?'Escolha duas datas com 15 dias de intervalo. Pagamento único de '+money(Number(s.price_cents))+'.':'Atendimento individual com duração reservada de 2h30.';
  for(let n=0;n<s.visits;n++){
   const card=el('div',undefined,'booking-day');
   const title=el('strong',s.visits>1?'Atendimento '+(n+1):'Data e horário');
@@ -137,7 +170,7 @@ async function check(){
  else{showError('Esta reserva não está mais ativa. Se pagou, fale com o atendimento.');storageClear();attempt=null;attemptSig='';$('resumeCheckout').hidden=true;$('checkReservation').hidden=true;}
  }catch(e){if(e.message==='Reserva não encontrada'){storageClear();attempt=null;attemptSig='';$('resumeCheckout').hidden=true;$('checkReservation').hidden=true;showError('Nenhuma cobrança foi registrada. Você pode corrigir os dados e tentar novamente.')}else showError(e.message)}
 }
-function showResult(title,message,activate=false){$('bookingActivation').hidden=!activate;form.hidden=true;$('agendaUnavailable').hidden=true;$('agendaReturn').hidden=false;$('returnTitle').textContent=title;$('returnMessage').textContent=message}
+function showResult(title,message,activate=false){$('salesTop').hidden=true;$('salesFaq').hidden=true;$('salesCheckoutHeading').hidden=true;$('clubBookingBanner').hidden=true;document.querySelector('.sales-header-link').hidden=true;$('bookingActivation').hidden=!activate;form.hidden=true;$('agendaUnavailable').hidden=true;$('agendaReturn').hidden=false;$('returnTitle').textContent=title;$('returnMessage').textContent=message}
 async function verifyReturn(){
  const a=storageGet(),id=params.get('order_nsu'),tx=params.get('transaction_nsu'),slug=params.get('slug');
  if(!a||a.id!==id||!tx||!slug){showResult('Confira sua reserva','Se você concluiu o pagamento, nosso sistema receberá a confirmação da InfinitePay. Caso tenha dúvidas, fale com o atendimento.',true);return}
@@ -173,8 +206,8 @@ async function init(){
   const c=await call('config');today=c.today;services=c.services.filter(s=>s.online);offerMeta=c.headlight_offer||null;
   if(!c.enabled||!services.length){$('agendaUnavailable').querySelector('h2').textContent='Agendamento online temporariamente indisponível';$('agendaUnavailable').querySelector('p').textContent='Você pode consultar horários diretamente pelo WhatsApp.';return}
   service.replaceChildren(...services.map(s=>{const o=el('option',s.title+' · '+money(s.price_cents));o.value=s.id;return o}));
-  const pre=params.get('servico');if(services.some(s=>s.id===pre))service.value=pre;
-  $('agendaUnavailable').hidden=true;form.hidden=false;renderServiceCards();drawDates();loadCatalogue();syncOffer();
+  const pre=params.get('servico'),plan=String(params.get('plano')||'').toLowerCase(),preferred=services.find(s=>s.id===pre)||(plan==='quinzenal'?fortnightOffer():plan==='mensal'?monthlyOffer():null)||monthlyOffer()||services[0];service.value=preferred.id;
+  $('agendaUnavailable').hidden=true;form.hidden=false;renderSalesHero(preferred);renderServiceCards();drawDates();loadCatalogue();syncOffer();
   if(storageGet()){attempt=storageGet();$('checkReservation').hidden=false;showError('Você tem uma tentativa anterior. Consulte a reserva antes de continuar.');}
  }catch(e){$('agendaUnavailable').querySelector('h2').textContent='Não foi possível consultar a agenda';$('agendaUnavailable').querySelector('p').textContent='Fale pelo WhatsApp para consultar os horários disponíveis.'}
 }
