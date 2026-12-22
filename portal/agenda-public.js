@@ -2,7 +2,7 @@
 (()=>{
 const cfg=window.SITE_CONFIG||{},endpoint=cfg.supabaseUrl+'/functions/v1/auto-spa-agenda',key=cfg.supabasePublishableKey;
 const $=id=>document.getElementById(id),i18n=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}),money=n=>i18n.format(n/100);
-const times=['07:00 – 09:30','09:30 – 12:00','12:00 – 14:30','14:30 – 17:00'];
+const bookingSlotMinute=s=>s>=0&&s<=3?420+Number(s)*150:Number(s)*10;const bookingSlotClock=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');const bookingSlotLabel=s=>bookingSlotClock(bookingSlotMinute(s))+' – '+bookingSlotClock(bookingSlotMinute(s)+150);
 const fmt=d=>d.split('-').reverse().join('/');
 function datePlus(day,n){const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
 function el(t,v,c){const n=document.createElement(t);if(v!==undefined)n.textContent=v;if(c)n.className=c;return n}
@@ -139,7 +139,7 @@ async function syncOffer(){
 $('headlightCheck').addEventListener('change',()=>{updateOfferClock();updateSummary()});
 function updateSummary(){
  const s=svc();$('summaryService').textContent=s?.title||'Selecione um serviço';$('summaryPrice').textContent=s?money(Number(s.price_cents)+addonAmount()):'—';const line=$('summaryAddon');line.hidden=!selectedAddOn();line.textContent=selectedAddOn()?'Polimento de faróis + '+money(addonAmount()):'';
- const chosen=selected.filter(v=>v.day&&Number.isInteger(v.slot));$('summaryDates').replaceChildren(...(chosen.length?chosen.map(v=>el('p',fmt(v.day)+' · '+times[v.slot],'agenda-summary-date')):[el('p','Selecione a data e o horário.','booking-summary-placeholder')]));
+ const chosen=selected.filter(v=>v.day&&Number.isInteger(v.slot));$('summaryDates').replaceChildren(...(chosen.length?chosen.map(v=>el('p',fmt(v.day)+' · '+bookingSlotLabel(v.slot),'agenda-summary-date')):[el('p','Selecione a data e o horário.','booking-summary-placeholder')]));
 }
 function showError(m){error.textContent=m||''}
 function drawDates(){
@@ -154,9 +154,11 @@ function drawDates(){
   input.addEventListener('change',async()=>{
    const day=input.value;selected[n]={day,slot:null};updateSummary();slots.replaceChildren(el('p','Consultando horários...','agenda-help'));if(!day)return;
    try{const result=await call('slots',{day});if(input.value!==day||!card.isConnected)return;
-    slots.replaceChildren();for(const v of result){const b=el('button',times[v.slot],'slot-option');b.type='button';b.disabled=!v.free;b.setAttribute('aria-pressed','false');if(!v.free)b.append(el('small','Indisponível'));else b.append(el('small','Disponível'));
-     b.addEventListener('click',()=>{if(selected.some((x,i)=>i!==n&&x.day===day)){showError('Escolha dias diferentes para os atendimentos do pacote.');return}slots.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed','false'));b.setAttribute('aria-pressed','true');selected[n]={day,slot:v.slot};showError('');updateSummary()});slots.append(b)
-    }}catch(e){if(input.value===day)slots.replaceChildren(el('p',e.message,'form-error'))}
+    const available=result.filter(v=>v.free);slots.replaceChildren();if(!available.length){slots.append(el('p','Nenhum horário disponível nesta data. Escolha outro dia.','agenda-help'));return}
+    const label=el('label','Escolha o horário de início','form-field booking-flex-time'),choose=el('select');choose.required=true;choose.setAttribute('aria-label','Horário do atendimento '+(n+1));choose.append(new Option('Selecione um horário',''));for(const v of available)choose.append(new Option(bookingSlotLabel(v.slot),String(v.slot)));
+    label.append(choose);slots.append(label,el('p','Duração de 2h30 · '+available.length+' opções de início disponíveis.','agenda-help'));
+    choose.addEventListener('change',()=>{selected[n]={day,slot:null};if(choose.value!==''&&selected.some((x,i)=>i!==n&&x.day===day)){showError('Escolha dias diferentes para os atendimentos do pacote.');choose.value='';updateSummary();return}if(choose.value!=='')selected[n]={day,slot:Number(choose.value)};showError('');updateSummary()});
+   }catch(e){if(input.value===day)slots.replaceChildren(el('p',e.message,'form-error'))}
   })
  }
  updateSummary();

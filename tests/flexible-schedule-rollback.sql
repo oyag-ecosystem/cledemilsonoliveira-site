@@ -1,0 +1,44 @@
+begin;
+-- No actual payments; synthetic rows are rolled back.
+do $test$
+declare d date; actor uuid; r jsonb; b uuid; idv uuid; tokenv uuid; svc uuid; amt bigint; t0 timestamptz; data jsonb; rejected boolean;
+begin
+ select cash_actor into actor from public.co_aspa_settings where singleton;
+ select (now() at time zone 'America/Sao_Paulo')::date+g into d from generate_series(1,59) g where not exists(select 1 from public.co_aspa_slots where day=(now() at time zone 'America/Sao_Paulo')::date+g and state<>'cancelled') limit 1;
+ if d is null or actor is null then raise exception 'Need isolated day and admin';end if;
+ t0:=(d+time '07:05') at time zone 'America/Sao_Paulo';
+ r:=public.co_aspa_free_starts(d,t0);
+ if jsonb_array_length(r)<>58 or (r->0->>'free')::boolean or not (r->1->>'free')::boolean or not (r->6->>'free')::boolean or (r->57->>'slot')::int<>99 then raise exception 'Flexible starts or past cutoff failed';end if;
+ perform public.co_aspa_agenda('block',jsonb_build_object('day',d,'slot',48,'reason','Teste isolado'),actor);
+ select id into b from public.co_aspa_slots where day=d and slot=48 and state='blocked';
+ r:=public.co_aspa_free_starts(d,t0);
+ if (select count(*) from jsonb_array_elements(r) x where (x->>'slot')::int between 42 and 62 and (x->>'free')::boolean)<>0 or not (r->21->>'free')::boolean then raise exception '08:00–10:30 range failed';end if;
+ rejected:=false;
+ begin insert into public.co_aspa_slots(day,slot,state,reason) values(d,0,'blocked','Conflito'); exception when exclusion_violation then rejected:=true;end;
+ if not rejected then raise exception 'Legacy overlap not rejected';end if;
+ rejected:=false;
+ begin perform public.co_aspa_agenda('block',jsonb_build_object('day',d,'slot',62),actor); exception when others then rejected:=true;end;
+ if not rejected then raise exception 'Overlapping booking accepted';end if;
+ perform public.co_aspa_agenda('block',jsonb_build_object('day',d,'slot',63),actor);
+ perform public.co_aspa_agenda('unblock',jsonb_build_object('slot_id',b),actor);
+ r:=public.co_aspa_free_starts(d,t0);
+ if not (r->6->>'free')::boolean then raise exception 'Cancellation did not release 08:00';end if;
+ rejected:=false;
+ begin perform public.co_aspa_agenda('block',jsonb_build_object('day',d,'slot',100),actor); exception when others then rejected:=true;end;
+ if not rejected then raise exception 'Start after 16:30 accepted';end if;
+ select p.id,p.price_cents into svc,amt from public.co_portal_prices p join public.co_aspa_service_rules sr on sr.service_id=p.id where p.area='auto_spa' and p.published and sr.online_allowed and sr.visits=1 and p.price_cents>0 limit 1;
+ if svc is null then raise exception 'No isolated online service';end if;
+ update public.co_aspa_settings set online_enabled=true where singleton;
+ idv:=gen_random_uuid();tokenv:=gen_random_uuid();
+ data:=jsonb_build_object('id',idv,'token',tokenv,'service_id',svc,'expected_cents',amt,'slots',jsonb_build_array(jsonb_build_object('day',d,'slot',48)),'customer_name','Teste Agenda Flexivel','phone','5514987654987','vehicle','Veículo Teste','fingerprint','flex-'||idv);
+ perform public.co_aspa_agenda('reserve',data,null);
+ r:=public.co_aspa_free_starts(d,now());
+ if (r->6->>'free')::boolean then raise exception 'Checkout did not hold time';end if;
+ update public.co_aspa_orders set checkout_expires=now()-interval '4 minutes',hold_expires=now()-interval '1 minute' where id=idv;
+ r:=public.co_aspa_free_starts(d,now());
+ if not (r->6->>'free')::boolean then raise exception 'Expired hold did not free time';end if;
+ perform public.co_aspa_agenda('block',jsonb_build_object('day',d,'slot',48),actor);
+ if (select state from public.co_aspa_orders where id=idv)<>'expired' then raise exception 'Expired hold not reconciled';end if;
+ if has_function_privilege('anon','public.co_aspa_free_starts(date,timestamptz)','execute') then raise exception 'Improper grants';end if;
+end $test$;
+rollback;

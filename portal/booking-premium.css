@@ -204,3 +204,6 @@
  #escolher-servico{scroll-margin-top:78px}
 }
 @media(max-width:340px){.sales-price-panel{display:block}.sales-savings{border-left:0;border-top:1px solid #47616b;padding:7px 0 0;margin-top:7px;display:flex;justify-content:space-between}}
+
+/* Flexible start picker: one select per visit, even when 58 starts are free. */
+.agenda-booking-page .booking-flex-time{grid-column:1/-1;margin:0}.agenda-booking-page .booking-flex-time select{width:100%;min-height:48px}.agenda-booking-page .slot-picker>.agenda-help{margin:0}
