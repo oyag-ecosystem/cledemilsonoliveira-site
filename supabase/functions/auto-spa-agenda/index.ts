@@ -9,6 +9,7 @@ const origins=new Set(["https://cledemilsonoliveira.com","https://www.cledemilso
 const canonical="https://cledemilsonoliveira.com";
 const api="https://api.checkout.infinitepay.io";
 const handle="autospaoliveira";
+const refValid=(s:unknown)=>typeof s==="string"&&(uuid(s)||/^[a-z][a-z0-9._-]{1,28}[a-z0-9]$/i.test(s));
 const uuid=(s:unknown)=>typeof s==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 const ref=(s:unknown)=>typeof s==="string"&&/^[A-Za-z0-9_.-]{1,150}$/.test(s);
 const dbHeaders=()=>({apikey:dbKey,...(dbKey.startsWith("eyJ")?{Authorization:"Bearer "+dbKey}:{}),"Content-Type":"application/json"});
@@ -140,8 +141,8 @@ Deno.serve(async req=>{
   const action=body.action;
   if(action==="reconcile_worker")return send(await reconcileWorker(body.secret));
   if(action==="club_referral_lookup"){
-   if(!uuid(body.code))throw new ApiError("Link de indicação inválido.");
-   const r=await jsonFetch(base+"/rest/v1/rpc/co_aspa_club_lookup",{method:"POST",headers:dbHeaders(),body:JSON.stringify({p_code:body.code})});
+   if(!refValid(body.code))throw new ApiError("Link de indicação inválido.");
+   const r=await jsonFetch(base+"/rest/v1/rpc/co_aspa_club_lookup_ref",{method:"POST",headers:dbHeaders(),body:JSON.stringify({p_ref:body.code})});
    if(!r.ok)throw new ApiError("Não foi possível consultar a indicação.",503);
    return send(await r.json());
   }
@@ -173,7 +174,7 @@ Deno.serve(async req=>{
    if(body.headlight_addon===true&&!uuid(body.quote_id))throw new ApiError("Oferta indisponível.");
    const data={id:body.id,token:body.token,service_id:body.service_id,expected_cents:body.expected_cents,headlight_addon:body.headlight_addon===true,quote_id:body.headlight_addon===true?body.quote_id:null,slots:body.slots,customer_name:body.customer_name,phone:phone(body.phone),vehicle:body.vehicle,plate:body.plate||null,fingerprint:await fingerprint(req)};
    const hasAccount=!!req.headers.get("Authorization");
-   if(body.referral_code!=null&&!uuid(body.referral_code))throw new ApiError("Link de indicação inválido.");
+   if(body.referral_code!=null&&!refValid(body.referral_code))throw new ApiError("Link de indicação inválido.");
    if(body.referral_code&&!hasAccount)throw new ApiError("Entre na conta do Club para registrar a indicação.",401);
    const r=hasAccount?await club("reserve",{...data,referral_code:body.referral_code||null},await clubUser(req)):await rpc("reserve",data,null,"co_aspa_booking_plate"),o=r.order;
    if(o.state!=="hold"||new Date(o.checkout_expires).getTime()<=Date.now())throw new ApiError("Esta reserva expirou. Escolha outro horário.",409);
