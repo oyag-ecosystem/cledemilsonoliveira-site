@@ -158,7 +158,7 @@
 .sales-checkout-heading .sales-eyebrow{margin-bottom:6px}
 .sales-checkout-heading h2{font-size:clamp(24px,3.7vw,34px);margin:0 0 6px;letter-spacing:-.035em;line-height:1.15}
 .sales-checkout-heading p:not(.sales-eyebrow){color:#aebfc8;font-size:14px;margin:0}
-#escolher-servico{scroll-margin-top:105px}
+#escolher-servico,#reservar-horario{scroll-margin-top:105px}
 .agenda-booking-page .booking-service-option{align-items:center;min-height:116px}
 .agenda-booking-page .sales-featured-plan{border-color:#568a97;background:linear-gradient(135deg,#17333e,#14232c)}
 .agenda-booking-page .sales-featured-plan.is-selected{border-color:#95eff6;background:linear-gradient(135deg,#204a55,#19313c);box-shadow:inset 0 0 0 1px #95eff6}
@@ -201,7 +201,7 @@
  .sales-checkout-heading p:not(.sales-eyebrow){font-size:12px}
  .agenda-booking-page .booking-service-option{min-height:86px}
  .sales-faq{margin-top:24px}
- #escolher-servico{scroll-margin-top:78px}
+ #escolher-servico,#reservar-horario{scroll-margin-top:78px}
 }
 @media(max-width:340px){.sales-price-panel{display:block}.sales-savings{border-left:0;border-top:1px solid #47616b;padding:7px 0 0;margin-top:7px;display:flex;justify-content:space-between}}
 
@@ -219,3 +219,4 @@
 .agenda-booking-page .monthly-upgrade-button:focus-visible{outline:2px solid #e2fbff;outline-offset:3px}
 .monthly-upgrade small{font-size:12px;color:#bee6ed;line-height:1.5}
 @media(max-width:700px){.monthly-upgrade{align-items:flex-start;flex-direction:column;gap:7px}.agenda-booking-page .monthly-upgrade-button{width:100%}}
+

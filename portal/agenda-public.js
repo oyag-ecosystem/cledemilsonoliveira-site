@@ -34,7 +34,7 @@ function renderSalesHero(s){
  $('salesOfferUnit').textContent=s.visits>1?money(price/s.visits)+' por atendimento · pagamento único':'Pagamento antecipado para reserva online';
  $('salesHeroPrice').hidden=false;
  const saving=monthlySaving(s);$('salesSavings').hidden=!saving;if(saving){$('salesRegularPrice').textContent=money(Number(standaloneCleaning().price_cents)*4);$('salesSavingsAmount').textContent='Economize '+money(saving)}
- $('salesPrimary').innerHTML='';$('salesPrimary').append(document.createTextNode(monthly?'Quero meu pacote mensal':fortnight?'Quero meu pacote quinzenal':'Quero reservar meu serviço'),el('span','→'));$('salesPrimary').lastChild.setAttribute('aria-hidden','true');$('salesPrimary').href='#escolher-servico';
+ $('salesPrimary').innerHTML='';$('salesPrimary').append(document.createTextNode(window.AutoSpaServiceCTA?.label(s.title)|| (monthly?'Contratar pacote mensal':fortnight?'Contratar pacote quinzenal':'Agendar serviço')),el('span','→'));$('salesPrimary').lastChild.setAttribute('aria-hidden','true');$('salesPrimary').href='#reservar-horario';
  const monthlyPlan=monthlyOffer();$('bookingLoyaltyPromo').hidden=!monthlyPlan;
  $('monthlyUpgrade').hidden=!monthlyPlan||monthly;
  $('monthlyUpgradePrice').textContent=monthlyPlan?'4 limpezas · '+money(Number(monthlyPlan.price_cents))+' · pagamento único':'';
@@ -51,7 +51,7 @@ for(const cta of document.querySelectorAll('[data-sales-cta]'))cta.addEventListe
   if(service.value!==plan.id){service.value=plan.id;service.dispatchEvent(new Event('change'))}
  }
  if(cta.dataset.salesCta==='featured'&&featuredService&&service.value!==featuredService.id){service.value=featuredService.id;service.dispatchEvent(new Event('change'))}
- $('escolher-servico').scrollIntoView({behavior,block:'start'});
+ const target=cta.dataset.salesCta==='featured'?$('reservar-horario'):$('escolher-servico');target.scrollIntoView({behavior,block:'start'});
 });
 
 function syncGuestEmail(){const guest=Number(svc()?.visits)>1&&!window.AutoSpaClub?.get();$('bookingEmailField').hidden=!guest;$('bookingEmail').required=guest;$('bookingEmail').disabled=!guest;}
@@ -225,3 +225,4 @@ async function init(){
 }
 init();
 })();
+
