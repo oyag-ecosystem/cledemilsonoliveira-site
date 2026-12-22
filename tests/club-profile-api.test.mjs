@@ -12,6 +12,7 @@ function harness({duplicate=false}={}){
  const response=(body,status=200)=>new Response(JSON.stringify(body),{status});
  async function mockFetch(url,init){
   if(url==='https://test.invalid/auth/v1/user')return response({id:uid,email:'test@example.invalid',email_confirmed_at:'2026-12-22',is_anonymous:false});
+  if(url==='https://test.invalid/rest/v1/rpc/co_aspa_loyalty'){const rpc=JSON.parse(init.body);assert.equal(rpc.p_actor,uid);assert.equal(rpc.p_action,'dashboard');return response({months:3,goal:12,vouchers:[]})}
   if(url==='https://test.invalid/rest/v1/rpc/co_aspa_guest_booking'){
    const rpc=JSON.parse(init.body);calls.push(rpc);
    if(rpc.p_action==='claim'){assert.equal(rpc.p_actor,uid);assert.equal(rpc.p_data.email,'test@example.invalid');return response({claimed:1,pending_confirmation:0,pending_payment:0})}
