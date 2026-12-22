@@ -14,7 +14,7 @@ async function agendaApi(action,data={}){
 }
 function clearAgenda(){
  aspaVersion++;aspaServices=[];aspaOrderReferrals={};aspaManualPending=null;aspaDialogAction=null;
- for(const id of ['agendaTimeline','agendaMetrics','agendaClubSummary','agendaClubMembers','agendaLoyaltyVouchers','agendaPartners','agendaPayments','agendaReview','agendaServiceRules','agendaManualDates','agendaActionFields'])ag(id)?.replaceChildren();
+ for(const id of ['agendaReminders','agendaTimeline','agendaMetrics','agendaClubSummary','agendaClubMembers','agendaLoyaltyVouchers','agendaPartners','agendaPayments','agendaReview','agendaServiceRules','agendaManualDates','agendaActionFields'])ag(id)?.replaceChildren();
  ag('agendaManualForm')?.reset();ag('agendaManualService')?.replaceChildren();ag('agendaDay').value='';
  if(ag('agendaActionDialog')?.open)ag('agendaActionDialog').close();
 }
@@ -29,7 +29,7 @@ function agLabeled(type,name,label,value,opts){
 function agendaSlotFields(container,n,initial=ag('agendaDay').value||today(),slot=null,moving=null){
  container.replaceChildren();
  for(let i=0;i<n;i++){
-  const row=el('div',undefined,'field-grid agenda-manual-dates'),date=agLabeled('date','day'+i,n>1?'Data '+(i+1):'Data',agDayPlus(initial,i*(n===2?15:7))),di=date.querySelector('input');di.min=today();di.max=agDayPlus(today(),60);
+  const row=el('div',undefined,'field-grid agenda-manual-dates'),date=agLabeled('date','day'+i,n>1?'Data '+(i+1):'Data',i===0?initial:''),di=date.querySelector('input');di.min=today();di.max=agDayPlus(today(),60);
   const time=agLabeled(null,'slot'+i,'Horário de início','',[['','Consultando...']]),sel=time.querySelector('select');row.append(date,time);container.append(row);
   const refresh=async preferred=>{
    const day=di.value;agendaOptions(sel,[['','Consultando...']]);sel.disabled=true;
@@ -55,7 +55,7 @@ function setupManual(preserve=false){
  if(!preserve||!select.options.length){agendaOptions(select,aspaServices.map(s=>[s.id,s.title]));if(service)select.value=old;updateManualService()}
 }
 function updateManualService(){const s=aspaServices.find(r=>r.id===ag('agendaManualService').value),form=ag('agendaManualForm');if(!s)return;
- ag('agendaManualPlateField').hidden=s.visits===1;form.elements.plate.required=s.visits>1;form.elements.plate.disabled=s.visits===1;form.elements.amount.value=s.price_cents==null?'':decimal(s.price_cents);agendaSlotFields(ag('agendaManualDates'),s.visits,ag('agendaDay').value<today()?today():ag('agendaDay').value||today());
+ ag('agendaManualPlateField').hidden=false;form.elements.plate.required=true;form.elements.plate.disabled=false;form.elements.amount.value=s.price_cents==null?'':decimal(s.price_cents);agendaSlotFields(ag('agendaManualDates'),s.visits,ag('agendaDay').value<today()?today():ag('agendaDay').value||today());
 }
 ag('agendaManualService').addEventListener('change',updateManualService);
 ag('agendaManualForm').addEventListener('submit',async e=>{
@@ -138,8 +138,41 @@ function renderRules(){
  const save=el('button','Salvar regra','btn small primary');save.type='submit';form.append(title,visits,label,save);root.append(form);
  form.addEventListener('submit',async e=>{e.preventDefault();save.disabled=true;try{await agendaApi('rule',{service_id:s.id,visits:Number(new FormData(form).get('visits')),online:check.checked&&!check.disabled});if(aspaShown()){await loadAgenda(false);status(ag('agendaRuleStatus'),'Regra salva.',true)}}catch(err){status(ag('agendaRuleStatus'),err.message)}finally{save.disabled=false}})
  }}
+async function reminderAdmin(action,data={}){
+ const r=await fetch(url+'/functions/v1/auto-spa-reminders',{method:'POST',headers:{apikey:apiKey,Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify({action,...data}),cache:'no-store'});
+ const b=await r.json().catch(()=>({}));if(!r.ok)throw Error(b.error||'Não foi possível consultar os lembretes.');return b;
+}
+function reminderDetails(x){
+ const plate=agLabeled('text','plate','Placa do veículo',x.plate||''),phone=agLabeled('tel','phone','WhatsApp com DDD',x.phone||'');
+ plate.querySelector('input').required=true;phone.querySelector('input').required=true;
+ if(x.plate)plate.querySelector('input').readOnly=true;if(x.phone)phone.querySelector('input').readOnly=true;
+ agendaDialog('Completar identificação','Informe os dados conferidos diretamente com o cliente.',[plate,phone],f=>reminderAdmin('admin_details',{slot_id:x.slot_id,plate:f.get('plate'),phone:f.get('phone')}),'Salvar dados');
+}
+function renderReminders(rows){
+ const list=ag('agendaReminders');list.replaceChildren();
+ if(!rows.length){list.append(el('p','Nenhum atendimento confirmado para amanhã.','agenda-help'));return}
+ const pending=rows.filter(x=>x.response==='pending').length;
+ list.append(el('p',rows.length+' atendimento(s) amanhã · '+pending+' aguardando confirmação de presença','agenda-help'));
+ for(const x of rows){
+  const card=el('article',undefined,'manager-record'),copy=el('div',undefined,'record-copy');const date=x.day.split('-').reverse().join('/'),time=aspaSlotLabel(x.slot),state=x.response==='confirmed'?'Presença confirmada':x.response==='reschedule'?'Solicitou remarcação':x.sent_at?'Lembrete enviado · aguardando resposta':'Lembrete a enviar';
+  copy.append(el('h3',date+' · '+time),el('p',x.customer_name+' · '+x.service_title),el('p',x.vehicle+' · '+(x.plate?'Placa '+x.plate:'Placa a informar')),el('strong',state));card.append(copy);
+  const actions=el('div',undefined,'record-actions');
+  if(x.phone&&x.plate&&x.response==='pending'){
+   const link=location.origin+'/auto-spa/confirmar/#'+x.token;
+   const msg='Olá, '+x.customer_name+'! Aqui é do Auto Spa Oliveira. Lembramos que amanhã, '+date+', às '+aspaSlotClock(aspaSlotMinute(x.slot))+', está agendado seu atendimento de '+x.service_title+' para o veículo '+x.vehicle+', placa '+x.plate+'. Confirme sua presença ou solicite remarcação por este link: '+link;
+   const a=el('a',x.sent_at?'Abrir mensagem novamente':'Enviar pelo WhatsApp','btn small primary');a.href='https://wa.me/'+x.phone+'?text='+encodeURIComponent(msg);a.target='_blank';a.rel='noopener noreferrer';actions.append(a);
+   if(!x.sent_at)actions.append(buttonFor('Registrar mensagem enviada',()=>agendaDialog('Registrar envio','Confirme somente depois de enviar a mensagem pelo WhatsApp.',[],()=>reminderAdmin('admin_mark',{slot_id:x.slot_id,response:'sent'}),'Registrar'),'btn small'));
+  }
+  if(!x.phone||!x.plate)actions.append(buttonFor('Completar placa e contato',()=>reminderDetails(x),'btn small'));
+  if(x.response!=='confirmed')actions.append(buttonFor('Registrar presença confirmada',()=>agendaDialog('Confirmar presença','Registre somente após a resposta do cliente.',[],()=>reminderAdmin('admin_mark',{slot_id:x.slot_id,response:'confirmed'}),'Confirmar'),'btn small'));
+  if(x.response!=='reschedule')actions.append(buttonFor('Solicitou remarcação',()=>agendaDialog('Solicitação de remarcação','O horário original permanece reservado até você remarcar.',[],()=>reminderAdmin('admin_mark',{slot_id:x.slot_id,response:'reschedule'}),'Registrar'),'btn small'));
+  card.append(actions);list.append(card);
+ }
+}
+async function loadReminders(v){try{const data=await reminderAdmin('admin_list');if(aspaShown()&&v===aspaVersion)renderReminders(data)}catch(e){if(aspaShown()&&v===aspaVersion)ag('agendaReminders').replaceChildren(el('p',e.message,'form-error'))}}
+
 async function loadAgenda(preserve=true){
- if(!aspaShown())return;const v=++aspaVersion,st=ag('agendaStatus'),day=ag('agendaDay');if(!day.value)day.value=today();status(st,'Carregando agenda...');
+ if(!aspaShown())return;const v=++aspaVersion,st=ag('agendaStatus'),day=ag('agendaDay');if(!day.value)day.value=today();status(st,'Carregando agenda...');ag('agendaReminders').replaceChildren(el('p','Consultando confirmações de amanhã...','agenda-help'));loadReminders(v);
  try{const [cfg,data,clubData]=await Promise.all([agendaApi('admin_config'),agendaApi('admin_day',{day:day.value}),agendaApi('club_admin_summary',{day:day.value}).catch(()=>null)]);data.club=clubData;if(!aspaShown()||v!==aspaVersion)return;
   aspaOrderReferrals=clubData?.order_referrals||{};aspaKey=cfg.key_configured;aspaOnline=cfg.enabled;aspaServices=cfg.services;const toggle=ag('agendaOnlineToggle');toggle.disabled=!aspaKey;toggle.textContent=aspaOnline?'Pausar reservas online':'Ativar reservas online';ag('agendaConnectionText').textContent=!aspaKey?'A chave da InfinitePay ainda não foi detectada no servidor.':aspaOnline?'Reservas online ativadas. Pagamentos confirmados pela InfinitePay.':'Chave configurada. Reservas online pausadas.';
   setupManual(preserve);renderRules();renderTimeline(data);renderClub(clubData);renderOrders(data.payments||[],ag('agendaPayments'),false);renderOrders(data.review||[],ag('agendaReview'),true);status(st,data.reconciliation_unavailable?'Agenda disponível; fila de conciliação temporariamente indisponível.':'Agenda atualizada.',!data.reconciliation_unavailable);
