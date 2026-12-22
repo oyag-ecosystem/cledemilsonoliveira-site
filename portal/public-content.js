@@ -30,7 +30,12 @@
   if(r.area==='auto_spa'){
    const quote=r.price_cents===null;
    const message=quote?'Olá! Gostaria de iniciar um atendimento no Auto Spa Oliveira para '+r.title+'.':'Olá! Gostaria de agendar um horário no Auto Spa Oliveira para '+r.title+'. Qual a disponibilidade?';
-   bookingConfig.then(config=>{const allowed=config?.services?.some(s=>s.id===r.id&&s.online);if(allowed){const link=node('a','Agendar horário','btn primary booking-cta');link.href='/auto-spa/agendar/?servico='+qs(r.id);actions.append(link)}else contactButton(actions,r.area,message,quote||!allowed?'Iniciar atendimento':'Agendar horário')});
+   bookingConfig.then(config=>{
+    const allowed=Boolean(config?.enabled&&config.services?.some(s=>s.id===r.id&&s.online))&&!quote;
+    const cta=window.AutoSpaServiceCTA,label=cta?.label(r.title,{online:allowed,quote})||(allowed?'Agendar horário':'Consultar serviço');
+    if(allowed){const link=node('a',label,'btn primary booking-cta');link.href=cta?.bookingHref(r.id,location.search)||'/auto-spa/agendar/?servico='+qs(r.id);actions.append(link)}
+    else contactButton(actions,r.area,message,label);
+   });
   }else contactButton(actions,r.area,'Olá! Gostaria de saber mais sobre '+r.title+'.','Consultar serviço');copy.append(actions);card.append(copy);return card
  }
  async function loadCatalogue(){const container=by('publicCatalog'),section=by('publicCatalogSection');if(!container||!pages[area])return;container.classList.add('service-grid');try{const rows=await get('co_portal_prices?select=id,area,title,description,price_cents,image_path&area=eq.'+qs(area)+'&published=eq.true&order=sort_order.asc,created_at.asc');container.replaceChildren();if(!rows.length){section.hidden=true;return}rows.forEach(r=>container.append(priceCard(r)));section.hidden=false}catch{if(area==='auto_spa'){container.replaceChildren(node('p','Não foi possível carregar os preços agora. Consulte pelo contato da área.','info-note'));section.hidden=false}}}
@@ -86,3 +91,4 @@
  }
  loadCatalogue();loadPromotions();loadGallery();loadHome();loadFeedback();
 })();
+
