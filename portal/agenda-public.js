@@ -17,13 +17,13 @@ const catalog=new Map(),cardNodes=new Map();
 let offerMeta=null,offerQuoteId=null,offerDeadline=0,offerAvailable=false,offerLoaded=false,offerLoading=false,offerTimer=null;
 const form=$('publicBooking'),service=$('bookingService'),dates=$('bookingDates'),error=$('bookingError'),params=new URLSearchParams(location.search);
 const refCode=params.has('ref')?params.get('ref'):null;
-const validRef=refCode&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(refCode);
+let validRef=!!refCode&&(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(refCode)||/^[a-z][a-z0-9._-]{1,28}[a-z0-9]$/i.test(refCode));
 const svc=()=>services.find(s=>s.id===service.value);
 let referralName=null;
 function setupClubBanner(){const link=$('clubBookingLogin'),message=$('clubBookingMessage');if(params.has('retorno')){$('clubBookingBanner').hidden=true;return}const logged=!!window.AutoSpaClub?.get();link.href='/auto-spa/club/?return=booking'+(validRef?'&ref='+encodeURIComponent(refCode):'');link.textContent=logged?'Minha conta Club':'Entrar no Auto Spa Club';$('clubBookingRemove').hidden=!refCode;if(refCode){message.textContent=validRef?(referralName?'Indicado por '+referralName+'. ':'Indicação recebida. ')+(logged?'Seu pacote ficará vinculado à conta. O indicador acompanha seu primeiro nome e o status da indicação; não recebe seus contatos ou dados de pagamento.':'Entre na sua conta antes de contratar o pacote mensal ou quinzenal para registrar a indicação.'):'Link de indicação inválido. Retire a indicação para continuar.'}else message.textContent=logged?'Conta Club conectada. Seus novos agendamentos serão vinculados automaticamente.':'Entre na sua conta para acompanhar suas limpezas e indicações, ou continue sem conta.'}
 setupClubBanner();
 window.AutoSpaClub?.restore().then(setupClubBanner).catch(()=>{});
-if(validRef&&!params.has('retorno'))window.AutoSpaClub.api('club_referral_lookup',{code:refCode},false).then(r=>{if(r.valid){referralName=r.name;setupClubBanner()}}).catch(()=>{});
+if(validRef&&!params.has('retorno'))window.AutoSpaClub.api('club_referral_lookup',{code:refCode},false).then(r=>{if(r.valid){referralName=r.name}else validRef=false;setupClubBanner()}).catch(()=>{});
 function storageGet(){try{return JSON.parse(sessionStorage.getItem('aspa-booking')||'null')}catch{return null}}
 function storageSet(v){try{sessionStorage.setItem('aspa-booking',JSON.stringify(v))}catch{}}
 function storageClear(){try{sessionStorage.removeItem('aspa-booking')}catch{}}
