@@ -113,3 +113,5 @@
 .headlight-expired .headlight-choice{opacity:.6;cursor:default}
 .booking-addon-line{font-size:12px;color:#f0d294;font-weight:650;margin-top:8px}
 @media(min-width:851px) and (max-height:900px){.agenda-booking-page .agenda-summary:has(.headlight-offer:not([hidden])){position:static}}
+
+.club-inline-booking .booking-option-link{color:#a9c6d3;font-size:.82rem;text-decoration:underline;text-underline-offset:3px;padding:.15rem 0;line-height:1.45}.club-inline-booking .booking-option-link:hover{color:#63ddf0}#bookingActivation{padding:.9rem 0}#bookingEmailField small{font-weight:400;color:#a9c6d3;font-size:.8rem}
