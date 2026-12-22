@@ -6,9 +6,7 @@ const times=['07:00 – 09:30','09:30 – 12:00','12:00 – 14:30','14:30 – 17
 const fmt=d=>d.split('-').reverse().join('/');
 function datePlus(day,n){const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
 function el(t,v,c){const n=document.createElement(t);if(v!==undefined)n.textContent=v;if(c)n.className=c;return n}
-async function call(action,data={}){
- const clubToken=action==='reserve'?await window.AutoSpaClub?.restore():null;
- if(action==='reserve'&&data.referral_code&&!clubToken)throw Error('Entre na conta do Club para registrar a indicação.');
+async function call(action,data={},clubToken=null){
  const r=await fetch(endpoint,{method:'POST',headers:{apikey:key,'Content-Type':'application/json',...(clubToken?{Authorization:'Bearer '+clubToken}:{})},body:JSON.stringify({action,...data}),cache:'no-store'});
  const b=await r.json().catch(()=>({}));if(r.status===401&&clubToken){window.AutoSpaClub.clear();setupClubBanner()}if(!r.ok)throw Error(b.error||'Não foi possível consultar a agenda.');return b;
 }
@@ -20,7 +18,9 @@ const refCode=params.has('ref')?params.get('ref'):null;
 let validRef=!!refCode&&(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(refCode)||/^[a-z][a-z0-9._-]{1,28}[a-z0-9]$/i.test(refCode));
 const svc=()=>services.find(s=>s.id===service.value);
 let referralName=null;
-function setupClubBanner(){const link=$('clubBookingLogin'),message=$('clubBookingMessage');if(params.has('retorno')){$('clubBookingBanner').hidden=true;return}const logged=!!window.AutoSpaClub?.get();link.href='/auto-spa/club/?return=booking'+(validRef?'&ref='+encodeURIComponent(refCode):'');link.textContent=logged?'Minha conta Club':'Entrar no Auto Spa Club';$('clubBookingRemove').hidden=!refCode;if(refCode){message.textContent=validRef?(referralName?'Indicado por '+referralName+'. ':'Indicação recebida. ')+(logged?'Seu pacote ficará vinculado à conta. O indicador acompanha seu primeiro nome e o status da indicação; não recebe seus contatos ou dados de pagamento.':'Entre na sua conta antes de contratar o pacote mensal ou quinzenal para registrar a indicação.'):'Link de indicação inválido. Retire a indicação para continuar.'}else message.textContent=logged?'Conta Club conectada. Seus novos agendamentos serão vinculados automaticamente.':'Entre na sua conta para acompanhar suas limpezas e indicações, ou continue sem conta.'}
+function syncGuestEmail(){const guest=Number(svc()?.visits)>1&&!window.AutoSpaClub?.get();$('bookingEmailField').hidden=!guest;$('bookingEmail').required=guest;$('bookingEmail').disabled=!guest;}
+function setupClubBanner(){const link=$('clubBookingLogin'),message=$('clubBookingMessage');if(params.has('retorno')){$('clubBookingBanner').hidden=true;return}const logged=!!window.AutoSpaClub?.get();link.href='/auto-spa/club/?return=booking'+(validRef?'&ref='+encodeURIComponent(refCode):'');link.textContent=logged?'Minha conta Club':'Já tem conta? Entrar';$('clubBookingRemove').hidden=!refCode;if(refCode){message.textContent=validRef?(referralName?'Indicado por '+referralName+'. ':'Indicação recebida. ')+(logged?'Seu pacote ficará vinculado à conta.':'Contrate seu pacote sem precisar criar conta agora. A indicação será validada após o pagamento e a confirmação da conta.'):'Link de indicação indisponível. Você pode continuar sem indicação.'}else message.textContent=logged?'Conta Club conectada. Seus novos agendamentos serão vinculados automaticamente.':'Contrate seu serviço sem criar conta. Para os pacotes, você poderá acessar sua conta depois.';syncGuestEmail()}
+
 setupClubBanner();
 window.AutoSpaClub?.restore().then(setupClubBanner).catch(()=>{});
 if(validRef&&!params.has('retorno'))window.AutoSpaClub.api('club_referral_lookup',{code:refCode},false).then(r=>{if(r.valid){referralName=r.name}else validRef=false;setupClubBanner()}).catch(()=>{});
@@ -30,7 +30,7 @@ function storageClear(){try{sessionStorage.removeItem('aspa-booking')}catch{}}
 function safeLink(v){try{const u=new URL(v);if(u.protocol==='https:'&&(u.hostname.endsWith('.infinitepay.io')||u.hostname==='checkout.infinitepay.com.br')&&!u.username&&!u.password)return u.href}catch{}return null}
 // Service media and descriptions come from the same published catalogue managed in the Central.
 function syncServiceCards(){
- const s=svc();const isPackage=Number(s?.visits)>1;$('bookingPlateField').hidden=!isPackage;$('bookingPlate').required=isPackage;$('bookingPlate').disabled=!isPackage;
+ const s=svc();const isPackage=Number(s?.visits)>1;syncGuestEmail();$('bookingPlateField').hidden=!isPackage;$('bookingPlate').required=isPackage;$('bookingPlate').disabled=!isPackage;
  for(const [id,x] of cardNodes){const selected=id===service.value;x.input.checked=selected;x.label.classList.toggle('is-selected',selected)}
  const detail=s?catalog.get(s.id):null,box=$('bookingIncludes'),copy=$('bookingServiceDetails');
  box.hidden=!detail?.description;copy.textContent=detail?.description||'';box.open=false;
@@ -132,18 +132,18 @@ async function check(){
  const a=attempt||storageGet();if(!a){showError('Nenhuma reserva em andamento.');return}
  try{const r=await call('status',a);if(r.state==='hold'){
   const link=safeLink(r.checkout_url);if(link&&new Date(r.expires)>new Date()){$('resumeCheckout').href=link;$('resumeCheckout').hidden=false;showError('Sua reserva está aguardando o pagamento.');}else showError('A cobrança ainda está sendo preparada ou o prazo expirou. Confira novamente em instantes.');
- }else if(r.state==='active'&&r.payment_state==='paid'){showResult('Horário confirmado!','Seu pagamento foi aprovado e a reserva está confirmada.');storageClear()}
- else if(r.state==='review'){showResult('Pagamento recebido','O pagamento foi identificado, mas o horário precisa ser conferido. Fale com o atendimento.');storageClear()}
+ }else if(r.state==='active'&&r.payment_state==='paid'){showResult('Horário confirmado!','Seu pagamento foi aprovado e a reserva está confirmada.',a.club_activation);storageClear()}
+ else if(r.state==='review'){showResult('Pagamento recebido','O pagamento foi identificado, mas o horário precisa ser conferido. Fale com o atendimento.',a.club_activation);storageClear()}
  else{showError('Esta reserva não está mais ativa. Se pagou, fale com o atendimento.');storageClear();attempt=null;attemptSig='';$('resumeCheckout').hidden=true;$('checkReservation').hidden=true;}
  }catch(e){if(e.message==='Reserva não encontrada'){storageClear();attempt=null;attemptSig='';$('resumeCheckout').hidden=true;$('checkReservation').hidden=true;showError('Nenhuma cobrança foi registrada. Você pode corrigir os dados e tentar novamente.')}else showError(e.message)}
 }
-function showResult(title,message){form.hidden=true;$('agendaUnavailable').hidden=true;$('agendaReturn').hidden=false;$('returnTitle').textContent=title;$('returnMessage').textContent=message}
+function showResult(title,message,activate=false){$('bookingActivation').hidden=!activate;form.hidden=true;$('agendaUnavailable').hidden=true;$('agendaReturn').hidden=false;$('returnTitle').textContent=title;$('returnMessage').textContent=message}
 async function verifyReturn(){
  const a=storageGet(),id=params.get('order_nsu'),tx=params.get('transaction_nsu'),slug=params.get('slug');
- if(!a||a.id!==id||!tx||!slug){showResult('Confira sua reserva','Se você concluiu o pagamento, nosso sistema receberá a confirmação da InfinitePay. Caso tenha dúvidas, fale com o atendimento.');return}
+ if(!a||a.id!==id||!tx||!slug){showResult('Confira sua reserva','Se você concluiu o pagamento, nosso sistema receberá a confirmação da InfinitePay. Caso tenha dúvidas, fale com o atendimento.',true);return}
  showResult('Verificando pagamento','Aguarde a validação da InfinitePay.');$('retryVerify').hidden=true;
- try{const result=await call('verify',{...a,transaction:tx,slug});if(result.paid&&result.state==='active'){showResult('Reserva confirmada!','Seu pagamento foi aprovado e os horários estão reservados. Guarde o comprovante da InfinitePay.');storageClear();history.replaceState({},'',location.pathname+'?retorno=1');}
- else if(result.paid){showResult('Pagamento recebido','O horário precisa de revisão. Fale com o atendimento para combinar a próxima etapa.');storageClear()}
+ try{const result=await call('verify',{...a,transaction:tx,slug});if(result.paid&&result.state==='active'){showResult('Reserva confirmada!','Seu pagamento foi aprovado e os horários estão reservados. Guarde o comprovante da InfinitePay.',a.club_activation);storageClear();history.replaceState({},'',location.pathname+'?retorno=1');}
+ else if(result.paid){showResult('Pagamento recebido','O horário precisa de revisão. Fale com o atendimento para combinar a próxima etapa.',a.club_activation);storageClear()}
  else{showResult('Pagamento em verificação','Ainda não recebemos a aprovação. O sistema reconsulta os dados recebidos automaticamente. Confira novamente em alguns instantes.');$('retryVerify').hidden=false}
  }catch(e){showResult('Não foi possível verificar agora','A confirmação poderá chegar automaticamente. Confira novamente ou fale com o atendimento.');$('retryVerify').hidden=false}
 }
@@ -152,19 +152,19 @@ $('checkReservation').addEventListener('click',check);
 service.addEventListener('change',()=>{showError('');syncServiceCards();drawDates();syncOffer()});
 form.addEventListener('submit',async e=>{
  e.preventDefault();if(busy)return;const s=svc();if(!s)return;
- if(refCode&&!validRef){showError('Link de indicação inválido. Retire a indicação para continuar.');return}
+ if(refCode&&!validRef){showError('Link de indicação indisponível. Continue sem indicação.');return}
  let clubToken;try{clubToken=await window.AutoSpaClub?.restore()}catch(e){showError('Não foi possível confirmar sua sessão. Tente novamente.');return}if(busy)return;
- if(refCode&&!clubToken){showError('Entre na conta do Club para registrar a indicação antes de pagar.');$('clubBookingBanner').scrollIntoView({behavior:'smooth'});return}
+ syncGuestEmail();if(s.visits>1&&!clubToken&&!$('bookingEmail').checkValidity()){$('bookingEmail').reportValidity();return}
  if(selected.length!==s.visits||selected.some(x=>!x.day||!Number.isInteger(x.slot))){showError('Selecione todos os dias e horários.');return}
  if(new Set(selected.map(x=>x.day)).size!==s.visits){showError('Escolha dias diferentes para o pacote.');return}
  const days=selected.map(x=>x.day).sort(),stamp=x=>Date.parse(x+'T00:00:00Z'),week=x=>stamp(x)-((new Date(stamp(x)).getUTCDay()+6)%7)*86400000;if(s.visits===2&&stamp(days[1])-stamp(days[0])!==15*86400000){showError('As duas datas precisam ter 15 dias de intervalo.');return}if(s.visits===4&&(new Set(days.map(week)).size!==4||week(days[3])-week(days[0])!==21*86400000)){showError('Escolha uma data em cada uma de quatro semanas consecutivas.');return}
  if($('headlightCheck').checked&&(!offerAvailable||offerDeadline<=performance.now())){updateOfferClock();showError('O prazo da oferta de faróis terminou. Confira o novo total antes de continuar.');return}
- const useAddon=selectedAddOn();const f=new FormData(form),data={service_id:s.id,expected_cents:Number(s.price_cents)+addonAmount(),headlight_addon:useAddon,referral_code:validRef&&s.visits>1?refCode:null,quote_id:useAddon?offerQuoteId:null,slots:selected,customer_name:String(f.get('customer_name')).trim(),phone:String(f.get('phone')),vehicle:String(f.get('vehicle')).trim(),plate:String(f.get('plate')||'').trim().toUpperCase()};
+ const useAddon=selectedAddOn();const f=new FormData(form),data={guest_email:s.visits>1&&!clubToken?String(f.get('guest_email')||'').trim().toLowerCase():null,service_id:s.id,expected_cents:Number(s.price_cents)+addonAmount(),headlight_addon:useAddon,referral_code:validRef&&s.visits>1?refCode:null,quote_id:useAddon?offerQuoteId:null,slots:selected,customer_name:String(f.get('customer_name')).trim(),phone:String(f.get('phone')),vehicle:String(f.get('vehicle')).trim(),plate:String(f.get('plate')||'').trim().toUpperCase()};
  const sig=JSON.stringify(data);
  if(attempt&&attemptSig!==sig){showError('Já existe uma tentativa de reserva. Consulte seu status antes de criar outra.');return}
- if(!attempt)attempt={id:crypto.randomUUID(),token:crypto.randomUUID()};attemptSig=sig;
+ if(!attempt)attempt={id:crypto.randomUUID(),token:crypto.randomUUID(),club_activation:s.visits>1&&!clubToken};attemptSig=sig;
  storageSet(attempt);busy=true;$('bookingPay').disabled=true;showError('Reservando horário e preparando pagamento...');
- try{const p=await call('reserve',{...attempt,...data});const link=safeLink(p.url);if(!link)throw Error('Checkout indisponível.');location.assign(link);}
+ try{const p=await call('reserve',{...attempt,...data},clubToken);const link=safeLink(p.url);if(!link)throw Error('Checkout indisponível.');location.assign(link);}
  catch(err){showError(err.message+' Se uma reserva foi iniciada, consulte o status antes de tentar novamente.');$('checkReservation').hidden=false;$('bookingPay').disabled=false;busy=false;}
 });
 async function init(){
