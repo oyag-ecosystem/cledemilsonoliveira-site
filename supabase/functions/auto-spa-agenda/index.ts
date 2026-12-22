@@ -139,12 +139,19 @@ Deno.serve(async req=>{
   }
   const action=body.action;
   if(action==="reconcile_worker")return send(await reconcileWorker(body.secret));
-  if(["club_dashboard","club_book_bonus","club_cancel_bonus"].includes(action)){
+  if(action==="club_referral_lookup"){
+   if(!uuid(body.code))throw new ApiError("Link de indicação inválido.");
+   const r=await jsonFetch(base+"/rest/v1/rpc/co_aspa_club_lookup",{method:"POST",headers:dbHeaders(),body:JSON.stringify({p_code:body.code})});
+   if(!r.ok)throw new ApiError("Não foi possível consultar a indicação.",503);
+   return send(await r.json());
+  }
+  if(["club_dashboard","club_book_bonus","club_cancel_bonus","club_profile"].includes(action)){
    const member=await clubUser(req);
    const op=action.slice(5);
    if(op==="book_bonus"&&!uuid(body.id))throw new ApiError("Reserva inválida.");
+   if(op==="profile"&&body.pix_key&&!uuid(body.pix_key))throw new ApiError("Use uma chave Pix aleatória válida.");
    if(op==="cancel_bonus"&&!uuid(body.id))throw new ApiError("Reserva inválida.");
-   const data=op==="book_bonus"?{id:body.id,day:body.day,slot:body.slot,customer_name:body.customer_name,phone:phone(body.phone),vehicle:body.vehicle}:op==="cancel_bonus"?{id:body.id}:{};
+   const data=op==="book_bonus"?{id:body.id,day:body.day,slot:body.slot,customer_name:body.customer_name,phone:phone(body.phone),vehicle:body.vehicle}:op==="cancel_bonus"?{id:body.id}:op==="profile"?{display_name:body.display_name,mode:body.mode,pix_key:body.pix_key||null,consent:body.consent===true}:{};
    return send(await club(op,data,member));
   }
   if(action==="config"){
@@ -181,10 +188,12 @@ Deno.serve(async req=>{
    await rpc("save_link",{id:o.id,url:link});
    return send({id:o.id,expires:o.checkout_expires,url:link});
   }
-  const adminActions=["admin_day","admin_config","toggle","rule","manual","block","unblock","move","complete","cancel","pay","refund","recover","admin_verify","club_admin_summary","club_admin_link","club_admin_complete_bonus","club_admin_cancel_bonus"];
+  const adminActions=["admin_day","admin_config","toggle","rule","manual","block","unblock","move","complete","cancel","pay","refund","recover","admin_verify","club_admin_summary","club_admin_link","club_admin_complete_bonus","club_admin_cancel_bonus","club_admin_prepare_pix","club_admin_record_pix","club_admin_cancel_pix"];
   if(!adminActions.includes(action))throw new ApiError("Operação inválida.",404);
   const actor=await authorized(req);
   if(action.startsWith("club_admin_")){
+   if(action==="club_admin_prepare_pix"&&(!uuid(body.member_code)||typeof body.cycle!=="string"||!/^\d{4}-\d{2}-01$/.test(body.cycle)))throw new ApiError("Confira a competência e parceiro.");
+   if(["club_admin_record_pix","club_admin_cancel_pix"].includes(action)&&!uuid(body.id))throw new ApiError("Repasse inválido.");
    if(action==="club_admin_link"&&(!uuid(body.id)||!uuid(body.member_code)))throw new ApiError("Confira o código do cliente.");
    if(["club_admin_complete_bonus","club_admin_cancel_bonus"].includes(action)&&!uuid(body.id))throw new ApiError("Reserva inválida.");
    return send(await club(action.slice(5),body,actor));
