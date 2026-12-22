@@ -26,7 +26,7 @@
    const s=await call('status');if(v!==epoch)return;launch.hidden=true;notice.textContent='';
    if(admin&&!s.administrator)throw Error('Acesso administrativo não autorizado.');
    if(!admin)renderAccess(s);
-   if(s.active)renderCalculator();
+   if(s.active)renderCalculator(admin?s.defaults:{});
    if(admin)await renderAdmin(v);
   }catch(e){if(v===epoch){notice.textContent=e.message;launch.hidden=false}}finally{launch.disabled=false}
  }
@@ -41,16 +41,16 @@
   body.append(panel);
  }
  const fields=[
- ['hours','Horas produtivas por dia',8,8,.25,24,.25],['hourly','Faturamento por hora (R$)',35,35,.01,100000,.01],['target','Meta de faturamento acumulado (R$)',1000000,1000000,1,1e10,1],
- ['commission','Comissão de aquisição (%)',12.5,0,0,100,.1],['commissionable','Faturamento sujeito à comissão (%)',100,0,0,100,.1],
- ['pension','Reserva para pensão (%)',42,0,0,100,.1],['tithe','Dízimo / doações (%)',10,0,0,100,.1],['contribution','Aporte mensal (% do faturamento)',15,0,0,100,.1],
- ['operatingPercent','Custos, impostos e taxas (%)',0,0,0,100,.1],['fixedCosts','Custos fixos e comissões recorrentes (R$/mês)',0,0,0,1e8,.01],['netRate','Rentabilidade líquida hipotética (% ao mês)',.99,0,-10,10,.01]
+ ['hours','Horas produtivas por dia',8,.25,24,.25],['hourly','Faturamento por hora (R$)',35,.01,100000,.01],['target','Meta de faturamento acumulado (R$)',1000000,1,1e10,1],
+ ['commission','Comissão de aquisição (%)',0,0,100,.1],['commissionable','Faturamento sujeito à comissão (%)',0,0,100,.1],
+ ['pension','Reserva para pensão (%)',0,0,100,.1],['tithe','Dízimo / doações (%)',0,0,100,.1],['contribution','Aporte mensal (% do faturamento)',0,0,100,.1],
+ ['operatingPercent','Custos, impostos e taxas (%)',0,0,100,.1],['fixedCosts','Custos fixos e comissões recorrentes (R$/mês)',0,0,1e8,.01],['netRate','Rentabilidade líquida hipotética (% ao mês)',0,-10,10,.01]
  ];
- function renderCalculator(){
+ function renderCalculator(defaults={}){
   const section=node('div',null,'scale-surface'),form=node('form',null,'scale-form'),grid=node('div',null,'scale-fields'),results=node('div',null,'scale-results'),error=node('p',null,'scale-status');error.setAttribute('role','status');
   section.append(node('h3','Simulador de cenários'),node('p','Defina seus valores. Os percentuais de reserva e aporte incidem sobre o faturamento bruto informado; a comissão incide apenas sobre a parcela comissionável. Não representa a base legal de pensão ou tributação. Use custos reais.'));
-  for(const [name,label,a,u,min,max,step] of fields){
-   const l=node('label',label,'form-field'),input=node('input');Object.assign(input,{type:'number',name,min:String(min),max:String(max),step:String(step),value:String(admin?a:u),required:true});l.append(input);grid.append(l);
+  for(const [name,label,u,min,max,step] of fields){
+   const l=node('label',label,'form-field'),input=node('input');Object.assign(input,{type:'number',name,min:String(min),max:String(max),step:String(step),value:String(typeof defaults[name]==='number'&&Number.isFinite(defaults[name])?defaults[name]:u),required:true});l.append(input);grid.append(l);
   }
   const calc=node('button','Comparar escalas','btn primary');calc.type='submit';form.append(grid,calc,error);
   form.onsubmit=async e=>{e.preventDefault();const v=epoch;calc.disabled=true;error.textContent='Calculando...';results.replaceChildren();try{

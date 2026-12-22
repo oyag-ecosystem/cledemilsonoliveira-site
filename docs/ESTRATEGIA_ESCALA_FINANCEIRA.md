@@ -18,13 +18,13 @@ Módulo separado do Auto Spa Club. Disponível para clientes, parceiros e contas
 - Pensão, dízimo, contribuição e custos percentuais são reservas modeladas sobre o bruto; não constituem apuração de obrigação judicial, fiscal ou contábil. Saldo = bruto − comissão − reservas − aporte − custos percentuais e fixos.
 - Tempo até meta = meta acumulada / faturamento médio mensal. Faturamento não equivale a lucro nem patrimônio.
 - Aportes no fim do mês; taxa líquida mensal informada pelo usuário, sem atualização automática de CDI. Último mês proporcional à meta. Sem inflação, variação de faturamento, taxa ou impostos além dos valores informados. Horizonte de cálculo de até 100 anos.
-- Exemplo do administrador: 8 h, R$35/h, meta de R$1 milhão, comissão 12,5% sobre 100% do bruto, pensão 42%, dízimo 10%, aporte 15%, taxa hipotética líquida 0,99% ao mês. O usuário comum começa com percentuais zerados e escolhe os seus, sem exposição das reservas pessoais do administrador.
+- O administrador pode receber parâmetros predefinidos da configuração privada do banco; usuários comuns começam com percentuais zerados e escolhem os seus. Não versionar parâmetros financeiros pessoais.
 
 ## Arquivos e responsabilidades
 - `portal/financial-scale.js` e `portal/financial-scale.css`: componente visual comum. Monte um elemento `id="financialScale"` com `data-role="member"` ou `data-role="admin"`. A integração atual usa o token do AutoSpaClub ou da Central de Gestão; em outro negócio, substitua somente o adaptador de sessão por seu token de usuário.
 - `supabase/functions/financial-scale/index.ts`: API separada, autenticação por consulta ao Supabase Auth. O controle de autorização do banco usa `co_portal_admin` e não metadados editáveis.
 - `supabase/functions/financial-scale/calculator.js`: cálculo puro, reutilizável e testável.
-- `supabase/financial_scale.sql`, depois `supabase/financial_scale_auth_adapter.sql`: estrutura e adaptador seguro da autenticação. Dependem de `co_portal_admin`, `co_portal_contacts`, `co_portal_cash` e Supabase Auth. Não aplicar de novo se já estiverem no banco.
+- `supabase/financial_scale.sql`, depois `supabase/financial_scale_auth_adapter.sql` e `supabase/financial_scale_private_presets.sql`: estrutura e adaptador seguro da autenticação. Dependem de `co_portal_admin`, `co_portal_contacts`, `co_portal_cash` e Supabase Auth. Não aplicar de novo se já estiverem no banco.
 - `tests/financial-scale-calculator.mjs`: Node, sem dependências. `tests/financial-scale-rollback.sql`: testes de integração em transação revertida, com contas isoladas. Não executa pagamentos.
 
 ## Replicação para Anjos de Patas ou outro cliente
@@ -35,7 +35,7 @@ O repositório completo é a origem do código e pode ser baixado por **Code →
 2. Prepare o esquema-base do painel: contatos/áreas, administradores, caixa, Auth e RLS. Para reproduzir a instalação atual, obtenha uma exportação **somente do esquema** e compare com as migrações versionadas, usando as ferramentas oficiais do Supabase. Não exporte dados pessoais nem reutilize usuários; não reaplique migrações já incluídas no esquema.
 3. Adapte catálogo, capacidade, agenda, pacotes, fidelidade, regras de comissão, imagens, marca, textos, domínio e integração de pagamento ao negócio. Notadamente os módulos `auto-spa-*` não se aplicam diretamente ao banho e tosa.
 4. Em `config.js`, configure URL e chave **publicável** do novo Supabase. Atualize CSP, URLs de redirecionamento Auth e domínios de CORS. Configure os segredos no cofre do projeto, nunca no GitHub ou no frontend.
-5. Aplique as duas migrações deste módulo, em ordem, após o esquema-base. Mude a área de caixa inicial `digital` para a slug válida naquele negócio e ajuste a configuração do produto caso necessário. A configuração fica no banco, não em cálculo hardcoded.
+5. Aplique as três migrações deste módulo, em ordem, após o esquema-base. Mude a área de caixa inicial `digital` para a slug válida naquele negócio e ajuste a configuração do produto caso necessário. A configuração fica no banco, não em cálculo hardcoded. Defina os presets administrativos apenas em `co_scale_config.admin_defaults` no ambiente privado, sem versionar os valores.
 6. Publique a Edge Function `financial-scale` com os dois arquivos e validação de token explícita. Defina `SCALE_ALLOWED_ORIGINS` como a lista separada por vírgulas dos domínios HTTPS autorizados. A função usa os segredos gerenciados do Supabase (chave de serviço nunca enviada ao navegador).
 7. Monte o componente no painel e no portal do cliente/parceiro. Adapte a obtenção do token e o reset na saída do usuário. A inicialização atual depende dos scripts de sessão existentes.
 8. Crie os administradores autorizados no novo projeto. Execute os testes de matemática, isolamento, assinatura, expiração, caixa, duplicidade e pagamento. Homologue a operação em ambiente de teste antes de atender clientes.
