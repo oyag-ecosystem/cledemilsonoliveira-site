@@ -9,6 +9,7 @@ export function calculateGroups(records, kind) {
     seen.add(record.memberId);
     eligible.push(record);
   }
+  if (new Set(eligible.map(r=>r.referrerId)).size > 1) throw new Error('Mixed referrers are not allowed');
   const groups = [];
   for(let i=0;i+4<=eligible.length;i+=4) {
     const members=eligible.slice(i,i+4);
