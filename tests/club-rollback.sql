@@ -25,7 +25,7 @@ begin
    oid:=gen_random_uuid();tok:=gen_random_uuid();p:='551498765400'||i::text;
    if exists(select 1 from public.co_aspa_orders where phone=p) then raise exception 'Telefone de teste em uso';end if;
    select jsonb_agg(jsonb_build_object('day',day,'slot',i-2)) into refs from unnest(days[1:4]) day;
-   result:=public.co_aspa_club('reserve',jsonb_build_object('id',oid,'token',tok,'service_id',svc,'expected_cents',price,'headlight_addon',false,'slots',refs,'customer_name','Teste Club rollback','phone',p,'vehicle','Veículo teste','fingerprint','clubtest-'||oid,'referral_code',codev),members[i]);
+   result:=public.co_aspa_club('reserve',jsonb_build_object('id',oid,'token',tok,'service_id',svc,'expected_cents',price,'headlight_addon',false,'slots',refs,'customer_name','Teste Club rollback','phone',p,'vehicle','Veículo teste','plate','ZZV123'||i::text,'fingerprint','clubtest-'||oid,'referral_code',codev),members[i]);
    if not (result->>'created')::boolean then raise exception 'Reserva não criada';end if;
    result:=public.co_aspa_club('dashboard','{}',a);if (result->>'confirmed')::int<>i-2 then raise exception 'Indicação pendente contou crédito';end if;
    perform public.co_aspa_agenda('verified_payment',jsonb_build_object('id',oid,'amount',price,'paid_amount',price,'transaction','clubtest-'||oid,'slug','clubtest','method',case when i%2=0 then 'pix' else 'credit_card' end),null);

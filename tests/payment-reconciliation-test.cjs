@@ -12,11 +12,11 @@ const path=require('node:path');
  const reset=()=>{order={id,token,source:'online',state:'hold',payment_state:'pending',amount_cents:9990,visits:4,service_title:'Pacote mensal'};jobs=[];provider='offline';cash=0;events=[];linkRequest=null;};reset();
  global.fetch=async(url,init)=>{
   const u=new URL(url),b=JSON.parse(init.body||'{}');
-  if(u.pathname.endsWith('/co_aspa_agenda')){
+  if(u.pathname.endsWith('/co_aspa_agenda')||u.pathname.endsWith('/co_aspa_booking_plate')){
    events.push(b.p_action);
    if(b.p_action==='provider_order')return json({...order});
    if(b.p_action==='verified_payment'){if(order.payment_state==='pending'){cash++;order.payment_state='paid';order.provider_transaction=b.p_data.transaction;order.state='active'}return json({paid:true,state:order.state});}
-   if(b.p_action==='reserve')return json({created:true,order:{...order,checkout_expires:new Date(Date.now()+600000).toISOString(),headlight_addon_cents:0}});
+   if(b.p_action==='reserve'){assert.ok(u.pathname.endsWith('/co_aspa_booking_plate'));return json({created:true,order:{...order,checkout_expires:new Date(Date.now()+600000).toISOString(),headlight_addon_cents:0}});}
    if(b.p_action==='save_link')return json({ok:true});
    throw new Error('Unexpected agenda action: '+b.p_action);
   }
