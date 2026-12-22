@@ -152,7 +152,7 @@ Deno.serve(async req=>{
    if(op==="book_bonus"&&!uuid(body.id))throw new ApiError("Reserva inválida.");
    if(op==="profile"&&body.pix_key&&!uuid(body.pix_key))throw new ApiError("Use uma chave Pix aleatória válida.");
    if(op==="cancel_bonus"&&!uuid(body.id))throw new ApiError("Reserva inválida.");
-   const data=op==="book_bonus"?{id:body.id,day:body.day,slot:body.slot,customer_name:body.customer_name,phone:phone(body.phone),vehicle:body.vehicle}:op==="cancel_bonus"?{id:body.id}:op==="profile"?{display_name:body.display_name,mode:body.mode,pix_key:body.pix_key||null,consent:body.consent===true}:{};
+   const data=op==="book_bonus"?{id:body.id,day:body.day,slot:body.slot,customer_name:body.customer_name,phone:phone(body.phone),vehicle:body.vehicle}:op==="cancel_bonus"?{id:body.id}:op==="profile"?{display_name:body.display_name,username:body.username,mode:body.mode,pix_key:body.pix_key||null,consent:body.consent===true}:{};
    return send(await club(op,data,member));
   }
   if(action==="config"){
