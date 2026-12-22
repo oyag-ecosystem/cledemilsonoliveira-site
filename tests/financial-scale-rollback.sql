@@ -9,7 +9,7 @@ begin
  if has_function_privilege('authenticated','public.co_scale_api(text,jsonb,uuid)','execute') or has_function_privilege('anon','public.co_scale_api(text,jsonb,uuid)','execute') or has_table_privilege('authenticated','public.co_scale_payments','select') then raise exception 'Permissões inseguras';end if;
  execute 'set local role service_role';
  r:=public.co_scale_api('status','{}',member);
- if (r->>'active')::boolean or r->>'price_cents'<>'1990' then raise exception 'Status inicial incorreto';end if;
+ if (r->>'active')::boolean or r->>'price_cents'<>'1990' or r->'defaults'<>'{}'::jsonb then raise exception 'Status inicial incorreto';end if;
  begin perform public.co_scale_api('admin_list','{}',member); raise exception 'Usuário comum acessou lista'; exception when raise_exception then if sqlerrm not like 'Acesso administrativo%' then raise;end if;end;
  perform public.co_scale_api('request','{"verified_email":"scale-test@example.invalid"}',member);
  perform public.co_scale_api('request','{"verified_email":"scale-test@example.invalid"}',member);
