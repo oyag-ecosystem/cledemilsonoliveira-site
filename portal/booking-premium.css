@@ -115,3 +115,92 @@
 @media(min-width:851px) and (max-height:900px){.agenda-booking-page .agenda-summary:has(.headlight-offer:not([hidden])){position:static}}
 
 .club-inline-booking .booking-option-link{color:#a9c6d3;font-size:.82rem;text-decoration:underline;text-underline-offset:3px;padding:.15rem 0;line-height:1.45}.club-inline-booking .booking-option-link:hover{color:#63ddf0}#bookingActivation{padding:.9rem 0}#bookingEmailField small{font-weight:400;color:#a9c6d3;font-size:.8rem}
+
+/* Conversion landing page: clear plan value, real price data and one uninterrupted checkout. */
+.agenda-booking-page .agenda-page{max-width:1200px}
+.sales-header-link{color:#c9dfe6;font-weight:650;font-size:14px;text-underline-offset:5px}
+.sales-top{display:grid;gap:14px;margin-bottom:20px}
+.sales-referral{display:flex;align-items:center;gap:9px;padding:10px 14px;border:1px solid #355b62;background:#14252c;border-radius:9px;color:#daf0f0;font-weight:650;font-size:14px}
+.sales-ref-dot{width:8px;height:8px;flex:none;border-radius:50%;background:#80dfbd}
+.agenda-booking-page .sales-hero{min-height:470px;padding:46px 42px;margin:0;border-radius:18px;background:#0b131c;border-color:#314652}
+.agenda-booking-page .sales-hero .agenda-intro-media{width:65%;opacity:.94}
+.agenda-booking-page .sales-hero::after{background:linear-gradient(90deg,#0b131c 0%,#0b131cfc 34%,#0b131ce0 51%,#0b131c32 77%,#0b131c0f 100%)}
+.agenda-booking-page .sales-hero .agenda-intro-copy{width:min(100%,585px)}
+.sales-eyebrow{margin:0 0 12px;color:#a5dbe7;letter-spacing:.11em;font-size:11px;font-weight:750;line-height:1.4;text-transform:uppercase}
+.agenda-booking-page .sales-hero h1{font-size:clamp(38px,5.4vw,64px);font-weight:800;line-height:1.01;letter-spacing:-.055em;margin:0 0 18px;max-width:18ch}
+.agenda-booking-page .sales-hero .lead{font-size:16px;line-height:1.55;margin:0 0 17px;max-width:48ch;color:#c4d2de}
+.sales-price-panel{display:flex;align-items:center;gap:20px;max-width:530px;padding:14px 17px;border-top:1px solid #45636f;border-bottom:1px solid #45636f;background:linear-gradient(90deg,#182932bf,#15242d72);border-radius:5px;margin:0 0 19px}
+.sales-offer-label{display:block;color:#e1e9ee;font-size:12px;font-weight:700}
+.sales-price-main{display:flex;flex-wrap:wrap;align-items:baseline;gap:7px;line-height:1.15;margin:4px 0}
+.sales-price-main strong{font-size:clamp(30px,4.4vw,43px);letter-spacing:-.05em;color:#a0eff4;white-space:nowrap}
+.sales-price-main>span,.sales-unit{font-size:12px;color:#c8d6de}
+.sales-unit{display:block;font-size:11px}
+.sales-savings{border-left:1px solid #47616b;padding-left:15px;display:grid;gap:6px;min-width:125px}
+.sales-savings span{font-size:11px;color:#c0cbd3}.sales-savings strong{font-size:15px;line-height:1.2;color:#9ae8c4}
+.sales-hero-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+.agenda-booking-page .sales-primary{background:linear-gradient(112deg,#a0f0f3,#58d3e5);border:1px solid #8ee8ef;min-height:53px;display:inline-flex;gap:13px;align-items:center;justify-content:center;color:#0b2329;font-size:16px;font-weight:800;padding:14px 22px;border-radius:9px;box-shadow:0 5px 22px #51d5e02a;text-decoration:none}
+.agenda-booking-page .sales-primary:hover{background:#b4f3f4;box-shadow:0 6px 24px #51d5e04d}
+.sales-primary span{font-size:21px;line-height:1}
+.sales-secondary{color:#bcd5e1;font-size:13px;text-underline-offset:4px;font-weight:600}
+.sales-microcopy{font-size:11px;color:#a6bac6;line-height:1.5;margin:13px 0 0}
+.sales-benefits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.sales-benefits article{border:1px solid #31434d;border-radius:11px;padding:16px 19px;background:#111b23}
+.sales-benefits strong{color:#e6f0f4;font-size:15px;font-weight:720}
+.sales-benefits p{font-size:12px;line-height:1.55;color:#aabdc7;margin:6px 0 0}
+.sales-loyalty{display:flex;align-items:center;justify-content:space-between;gap:22px;padding:22px 25px;border:1px solid #497484;border-radius:13px;background:linear-gradient(112deg,#16333f,#141e28 70%)}
+.sales-loyalty .sales-eyebrow{margin:0 0 7px;font-size:10px}
+.sales-loyalty h2{font-size:clamp(21px,3vw,28px);line-height:1.15;margin:0 0 8px;letter-spacing:-.025em}
+.sales-loyalty p:not(.sales-eyebrow){font-size:13px;line-height:1.5;margin:0;max-width:78ch;color:#bbd0d9}
+.sales-loyalty-value{border-left:1px solid #50717d;padding-left:22px;flex:none;display:grid;gap:3px;text-align:right}
+.sales-loyalty-value span,.sales-loyalty-value small{font-size:11px;color:#c2d2da}
+.sales-loyalty-value strong{color:#a4edf3;font-size:31px;letter-spacing:-.04em;white-space:nowrap}
+.sales-checkout-heading{margin:24px 0 15px}
+.sales-checkout-heading .sales-eyebrow{margin-bottom:6px}
+.sales-checkout-heading h2{font-size:clamp(24px,3.7vw,34px);margin:0 0 6px;letter-spacing:-.035em;line-height:1.15}
+.sales-checkout-heading p:not(.sales-eyebrow){color:#aebfc8;font-size:14px;margin:0}
+#escolher-servico{scroll-margin-top:105px}
+.agenda-booking-page .booking-service-option{align-items:center;min-height:116px}
+.agenda-booking-page .sales-featured-plan{border-color:#568a97;background:linear-gradient(135deg,#17333e,#14232c)}
+.agenda-booking-page .sales-featured-plan.is-selected{border-color:#95eff6;background:linear-gradient(135deg,#204a55,#19313c);box-shadow:inset 0 0 0 1px #95eff6}
+.sales-plan-tag{font-size:10px;color:#b1e9f1;font-weight:800;letter-spacing:.035em}
+.sales-plan-saving{color:#a0e5bc;font-weight:750;font-size:11px}
+.sales-plan-unit{font-size:11px;color:#bdd1db}
+.agenda-booking-page .sales-faq{margin:36px auto 12px;max-width:850px}
+.sales-faq h2{font-size:clamp(24px,3.6vw,32px);margin:0 0 6px;letter-spacing:-.03em}
+.sales-faq>div>p{color:#aebfc8;font-size:14px;margin:0 0 18px}
+.sales-faq details{border-bottom:1px solid #31434d;padding:16px 1px}
+.sales-faq summary{cursor:pointer;font-size:15px;font-weight:650;color:#e1eef3}
+.sales-faq details p{margin:11px 0 0;color:#b6cad6;font-size:14px;line-height:1.6}
+.sales-faq-cta{margin:24px 0 0;display:flex;justify-content:center}
+.sales-top[hidden],.sales-referral[hidden],.sales-price-panel[hidden],.sales-savings[hidden],.sales-loyalty[hidden],.sales-loyalty-value[hidden],.sales-checkout-heading[hidden],.sales-faq[hidden],.sales-header-link[hidden]{display:none!important}
+@media(max-width:900px){.agenda-booking-page .sales-hero{min-height:420px;padding:32px 27px}.agenda-booking-page .sales-hero .agenda-intro-copy{width:min(100%,540px)}.agenda-booking-page .sales-hero .agenda-intro-media{width:78%}.agenda-booking-page .sales-hero::after{background:linear-gradient(90deg,#0b131c 0%,#0b131cf5 35%,#0b131caa 68%,#0b131c48)}}
+@media(max-width:600px){
+ .sales-top{gap:10px;margin-bottom:12px}
+ .sales-header-link{font-size:12px}.sales-referral{padding:8px 11px;font-size:12px}
+ .agenda-booking-page .sales-hero{min-height:0;padding:27px 18px 22px;border-radius:12px}
+ .agenda-booking-page .sales-hero .agenda-intro-media{width:100%;opacity:.5}
+ .agenda-booking-page .sales-hero::after{background:linear-gradient(90deg,#0b131ce8 0%,#0b131cc9 61%,#0b131c8f)}
+ .agenda-booking-page .sales-hero h1{font-size:clamp(34px,8.5vw,45px);line-height:1.04;margin-bottom:13px}
+ .agenda-booking-page .sales-hero .lead{font-size:14px;margin-bottom:13px}
+ .sales-eyebrow{font-size:10px;margin-bottom:9px;letter-spacing:.08em}
+ .sales-price-panel{gap:9px;padding:11px 9px;margin-bottom:13px}
+ .sales-price-main strong{font-size:32px}.sales-price-main>span{font-size:10px}
+ .sales-offer-label{font-size:11px}.sales-unit{font-size:10px}
+ .sales-savings{min-width:87px;padding-left:9px}.sales-savings strong{font-size:12px}.sales-savings span{font-size:10px}
+ .sales-hero-actions{display:grid;gap:9px;text-align:center}
+ .agenda-booking-page .sales-primary{width:100%;min-height:52px;font-size:15px;padding:12px 13px}
+ .sales-secondary{font-size:12px}.sales-microcopy{text-align:center;font-size:10px;margin-top:9px}
+ .sales-benefits{grid-template-columns:1fr;gap:6px}
+ .sales-benefits article{padding:11px 13px;display:grid;grid-template-columns:minmax(94px,.9fr) 1.65fr;align-items:center;gap:10px}
+ .sales-benefits strong{font-size:12px}.sales-benefits p{margin:0;font-size:11px}
+ .sales-loyalty{padding:17px 14px;display:block}.sales-loyalty h2{font-size:22px}
+ .sales-loyalty p:not(.sales-eyebrow){font-size:12px}
+ .sales-loyalty-value{border:0;border-top:1px solid #45636e;margin-top:11px;padding:10px 0 0;display:flex;align-items:center;flex-wrap:wrap;gap:7px;text-align:left}
+ .sales-loyalty-value strong{font-size:23px}.sales-loyalty-value small{font-size:10px}
+ .sales-checkout-heading{margin:16px 0 12px}
+ .sales-checkout-heading p:not(.sales-eyebrow){font-size:12px}
+ .agenda-booking-page .booking-service-option{min-height:86px}
+ .sales-faq{margin-top:24px}
+ #escolher-servico{scroll-margin-top:78px}
+}
+@media(max-width:340px){.sales-price-panel{display:block}.sales-savings{border-left:0;border-top:1px solid #47616b;padding:7px 0 0;margin-top:7px;display:flex;justify-content:space-between}}
