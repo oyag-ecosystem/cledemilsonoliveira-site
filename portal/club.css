@@ -9,3 +9,14 @@
 .club-panel .btnrow>*{min-width:0;white-space:normal;text-align:center}
 @media(max-width:850px){.club-partner .club-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:340px){#clubCustomerMetrics,.club-partner .club-metrics{grid-template-columns:1fr}}
+
+/* Authentication controls: keep the password action attached to its field. */
+.club-password-control{display:flex;align-items:stretch;gap:8px;min-width:0}
+.club-password-control input{flex:1 1 0;min-width:0;width:auto}
+.club-password-toggle{flex:0 0 auto;min-height:44px;padding:0 12px;border:1px solid #415b70;border-radius:8px;background:#1b2c39;color:#a7eefa;font:600 12px/1.25 "Segoe UI",system-ui,sans-serif;white-space:nowrap}
+.club-password-toggle:hover,.club-password-toggle[aria-pressed="true"]{background:#283e4f;border-color:#62dbed}
+.club-check input[type="checkbox"]{flex:0 0 18px;width:18px;height:18px;margin:0;padding:0;accent-color:#62dbed}
+.club-check{justify-content:flex-start;cursor:pointer}
+.club-remember{margin:0 0 8px}
+.club-auth .club-remember p{font-size:12px;line-height:1.4;margin:5px 0 0 27px;color:#a9becb}
+@media(max-width:360px){.club-password-toggle{padding:0 8px;font-size:11px}}
