@@ -28,7 +28,7 @@ function storageClear(){try{sessionStorage.removeItem('aspa-booking')}catch{}}
 function safeLink(v){try{const u=new URL(v);if(u.protocol==='https:'&&(u.hostname.endsWith('.infinitepay.io')||u.hostname==='checkout.infinitepay.com.br')&&!u.username&&!u.password)return u.href}catch{}return null}
 // Service media and descriptions come from the same published catalogue managed in the Central.
 function syncServiceCards(){
- const s=svc();
+ const s=svc();const isPackage=Number(s?.visits)===4;$('bookingPlateField').hidden=!isPackage;$('bookingPlate').required=isPackage;$('bookingPlate').disabled=!isPackage;
  for(const [id,x] of cardNodes){const selected=id===service.value;x.input.checked=selected;x.label.classList.toggle('is-selected',selected)}
  const detail=s?catalog.get(s.id):null,box=$('bookingIncludes'),copy=$('bookingServiceDetails');
  box.hidden=!detail?.description;copy.textContent=detail?.description||'';box.open=false;
@@ -155,7 +155,7 @@ form.addEventListener('submit',async e=>{
  if(selected.length!==s.visits||selected.some(x=>!x.day||!Number.isInteger(x.slot))){showError('Selecione todos os dias e horários.');return}
  if(new Set(selected.map(x=>x.day)).size!==s.visits){showError('Escolha dias diferentes para o pacote.');return}
  if($('headlightCheck').checked&&(!offerAvailable||offerDeadline<=performance.now())){updateOfferClock();showError('O prazo da oferta de faróis terminou. Confira o novo total antes de continuar.');return}
- const useAddon=selectedAddOn();const f=new FormData(form),data={service_id:s.id,expected_cents:Number(s.price_cents)+addonAmount(),headlight_addon:useAddon,referral_code:validRef&&s.visits===4?refCode:null,quote_id:useAddon?offerQuoteId:null,slots:selected,customer_name:String(f.get('customer_name')).trim(),phone:String(f.get('phone')),vehicle:String(f.get('vehicle')).trim()};
+ const useAddon=selectedAddOn();const f=new FormData(form),data={service_id:s.id,expected_cents:Number(s.price_cents)+addonAmount(),headlight_addon:useAddon,referral_code:validRef&&s.visits===4?refCode:null,quote_id:useAddon?offerQuoteId:null,slots:selected,customer_name:String(f.get('customer_name')).trim(),phone:String(f.get('phone')),vehicle:String(f.get('vehicle')).trim(),plate:String(f.get('plate')||'').trim().toUpperCase()};
  const sig=JSON.stringify(data);
  if(attempt&&attemptSig!==sig){showError('Já existe uma tentativa de reserva. Consulte seu status antes de criar outra.');return}
  if(!attempt)attempt={id:crypto.randomUUID(),token:crypto.randomUUID()};attemptSig=sig;

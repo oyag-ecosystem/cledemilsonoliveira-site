@@ -14,8 +14,8 @@ const ref=(s:unknown)=>typeof s==="string"&&/^[A-Za-z0-9_.-]{1,150}$/.test(s);
 const dbHeaders=()=>({apikey:dbKey,...(dbKey.startsWith("eyJ")?{Authorization:"Bearer "+dbKey}:{}),"Content-Type":"application/json"});
 class ApiError extends Error{constructor(message:string,public status=400){super(message)}}
 async function jsonFetch(target:string,init:RequestInit){return await fetch(target,{...init,redirect:"error",signal:AbortSignal.timeout(12000)})}
-async function rpc(action:string,data:Record<string,unknown>={},actor:string|null=null){
- const r=await jsonFetch(base+"/rest/v1/rpc/co_aspa_agenda",{method:"POST",headers:dbHeaders(),body:JSON.stringify({p_action:action,p_data:data,p_actor:actor})});
+async function rpc(action:string,data:Record<string,unknown>={},actor:string|null=null,fn="co_aspa_agenda"){
+ const r=await jsonFetch(base+"/rest/v1/rpc/"+fn,{method:"POST",headers:dbHeaders(),body:JSON.stringify({p_action:action,p_data:data,p_actor:actor})});
  const b=await r.json().catch(()=>({}));
  if(!r.ok)throw new ApiError(b.code==="P0001"&&typeof b.message==="string"?b.message:"Não foi possível concluir a operação. Confira os horários e tente novamente.",b.code==="P0001"?409:503);
  return b;
@@ -171,11 +171,11 @@ Deno.serve(async req=>{
    if(!payReady())throw new ApiError("Agenda online temporariamente indisponível. Entre em contato pelo WhatsApp.",503);
    if(!uuid(body.id)||!uuid(body.token)||!uuid(body.service_id)||!Number.isSafeInteger(body.expected_cents))throw new ApiError("Confira o serviço e os horários.");
    if(body.headlight_addon===true&&!uuid(body.quote_id))throw new ApiError("Oferta indisponível.");
-   const data={id:body.id,token:body.token,service_id:body.service_id,expected_cents:body.expected_cents,headlight_addon:body.headlight_addon===true,quote_id:body.headlight_addon===true?body.quote_id:null,slots:body.slots,customer_name:body.customer_name,phone:phone(body.phone),vehicle:body.vehicle,fingerprint:await fingerprint(req)};
+   const data={id:body.id,token:body.token,service_id:body.service_id,expected_cents:body.expected_cents,headlight_addon:body.headlight_addon===true,quote_id:body.headlight_addon===true?body.quote_id:null,slots:body.slots,customer_name:body.customer_name,phone:phone(body.phone),vehicle:body.vehicle,plate:body.plate||null,fingerprint:await fingerprint(req)};
    const hasAccount=!!req.headers.get("Authorization");
    if(body.referral_code!=null&&!uuid(body.referral_code))throw new ApiError("Link de indicação inválido.");
    if(body.referral_code&&!hasAccount)throw new ApiError("Entre na conta do Club para registrar a indicação.",401);
-   const r=hasAccount?await club("reserve",{...data,referral_code:body.referral_code||null},await clubUser(req)):await rpc("reserve",data),o=r.order;
+   const r=hasAccount?await club("reserve",{...data,referral_code:body.referral_code||null},await clubUser(req)):await rpc("reserve",data,null,"co_aspa_booking_plate"),o=r.order;
    if(o.state!=="hold"||new Date(o.checkout_expires).getTime()<=Date.now())throw new ApiError("Esta reserva expirou. Escolha outro horário.",409);
    if(o.checkout_url)return send({id:o.id,expires:o.checkout_expires,url:checkoutUrl(o.checkout_url)});
    if(!r.created)throw new ApiError("A cobrança está sendo preparada. Confira o status da reserva antes de tentar novamente.",409);
@@ -192,7 +192,7 @@ Deno.serve(async req=>{
   if(!adminActions.includes(action))throw new ApiError("Operação inválida.",404);
   const actor=await authorized(req);
   if(action.startsWith("club_admin_")){
-   if(action==="club_admin_prepare_pix"&&(!uuid(body.member_code)||typeof body.cycle!=="string"||!/^\d{4}-\d{2}-01$/.test(body.cycle)))throw new ApiError("Confira a competência e parceiro.");
+   if(action==="club_admin_prepare_pix"&&(!uuid(body.member_code)||!["initial","renewal"].includes(body.reward_kind)||(body.reward_kind==="renewal"&&(typeof body.cycle!=="string"||!/^\d{4}-\d{2}-01$/.test(body.cycle)))))throw new ApiError("Confira a competência e parceiro.");
    if(["club_admin_record_pix","club_admin_cancel_pix"].includes(action)&&!uuid(body.id))throw new ApiError("Repasse inválido.");
    if(action==="club_admin_link"&&(!uuid(body.id)||!uuid(body.member_code)))throw new ApiError("Confira o código do cliente.");
    if(["club_admin_complete_bonus","club_admin_cancel_bonus"].includes(action)&&!uuid(body.id))throw new ApiError("Reserva inválida.");
@@ -211,7 +211,7 @@ Deno.serve(async req=>{
   if(action==="admin_verify")return send(await validatePayment(body.id,null,body.transaction,body.slug,actor));
   if(action==="manual"){
    if(!uuid(body.id)||!uuid(body.token)||!uuid(body.service_id))throw new ApiError("Confira os dados do atendimento.");
-   const r=await rpc("manual",{id:body.id,token:body.token,service_id:body.service_id,customer_name:body.customer_name,phone:phone(body.phone),vehicle:body.vehicle,amount_cents:body.amount_cents,slots:body.slots},actor);
+   const r=await rpc("manual",{id:body.id,token:body.token,service_id:body.service_id,customer_name:body.customer_name,phone:phone(body.phone),vehicle:body.vehicle,plate:body.plate||null,amount_cents:body.amount_cents,slots:body.slots},actor,"co_aspa_booking_plate");
    return send({id:r.order.id,state:r.order.state,paid:r.order.payment_state==="paid"});
   }
   return send(await rpc(action,body,actor));
