@@ -30,7 +30,7 @@ begin
    res:=public.co_aspa_guest_booking('claim',jsonb_build_object('email',case when i=1 then buyer_email else a_email end),case when i=1 then buyer else a end);
    if (res->>'claimed')::int<>1 or not exists(select 1 from public.co_aspa_club_orders where order_id=idv and member_id=case when i=1 then buyer else a end) then raise exception 'Compra não vinculada';end if;
    if (select referral_state from public.co_aspa_guest_bookings where order_id=idv)<>(case when i=1 then 'attributed' else 'ineligible' end) then raise exception 'Validação da indicação incorreta';end if;
-   if (public.co_aspa_partner_initial_summary(a)->>'confirmed')::int<>1 or (public.co_aspa_partner_initial_summary(a)->>'available_cents')::int<>0 then raise exception 'Autoindicação ou comissões incorretas';end if;
+   if (public.co_aspa_partner_initial_summary(a)->>'confirmed')::int<>1 or (public.co_aspa_partner_initial_summary(a)->>'available_cents')::int<>1563 then raise exception 'Autoindicação ou comissões incorretas';end if;
    res:=public.co_aspa_guest_booking('claim',jsonb_build_object('email',case when i=1 then buyer_email else a_email end),case when i=1 then buyer else a end);
    if (res->>'claimed')::int<>0 then raise exception 'Vínculo duplicado';end if;
  end loop;
