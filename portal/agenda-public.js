@@ -19,7 +19,7 @@ const refCode=params.has('ref')?params.get('ref'):null;
 const validRef=refCode&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(refCode);
 const svc=()=>services.find(s=>s.id===service.value);
 let referralName=null;
-function setupClubBanner(){const link=$('clubBookingLogin'),message=$('clubBookingMessage');if(params.has('retorno')){$('clubBookingBanner').hidden=true;return}const logged=!!window.AutoSpaClub?.get();link.href='/auto-spa/club/?return=booking'+(validRef?'&ref='+encodeURIComponent(refCode):'');link.textContent=logged?'Minha conta Club':'Entrar no Auto Spa Club';$('clubBookingRemove').hidden=!refCode;if(refCode){message.textContent=validRef?(referralName?'Indicado por '+referralName+'. ':'Indicação recebida. ')+(logged?'Seu pacote ficará vinculado à conta. O indicador acompanha seu primeiro nome e o status da indicação; não recebe seus contatos ou dados de pagamento.':'Entre na sua conta antes de contratar o pacote mensal para registrar a indicação.'):'Link de indicação inválido. Retire a indicação para continuar.'}else message.textContent=logged?'Conta Club conectada. Seus novos agendamentos serão vinculados automaticamente.':'Entre na sua conta para acompanhar suas limpezas e indicações, ou continue sem conta.'}
+function setupClubBanner(){const link=$('clubBookingLogin'),message=$('clubBookingMessage');if(params.has('retorno')){$('clubBookingBanner').hidden=true;return}const logged=!!window.AutoSpaClub?.get();link.href='/auto-spa/club/?return=booking'+(validRef?'&ref='+encodeURIComponent(refCode):'');link.textContent=logged?'Minha conta Club':'Entrar no Auto Spa Club';$('clubBookingRemove').hidden=!refCode;if(refCode){message.textContent=validRef?(referralName?'Indicado por '+referralName+'. ':'Indicação recebida. ')+(logged?'Seu pacote ficará vinculado à conta. O indicador acompanha seu primeiro nome e o status da indicação; não recebe seus contatos ou dados de pagamento.':'Entre na sua conta antes de contratar o pacote mensal ou quinzenal para registrar a indicação.'):'Link de indicação inválido. Retire a indicação para continuar.'}else message.textContent=logged?'Conta Club conectada. Seus novos agendamentos serão vinculados automaticamente.':'Entre na sua conta para acompanhar suas limpezas e indicações, ou continue sem conta.'}
 setupClubBanner();
 if(validRef&&!params.has('retorno'))window.AutoSpaClub.api('club_referral_lookup',{code:refCode},false).then(r=>{if(r.valid){referralName=r.name;setupClubBanner()}}).catch(()=>{});
 function storageGet(){try{return JSON.parse(sessionStorage.getItem('aspa-booking')||'null')}catch{return null}}
@@ -28,7 +28,7 @@ function storageClear(){try{sessionStorage.removeItem('aspa-booking')}catch{}}
 function safeLink(v){try{const u=new URL(v);if(u.protocol==='https:'&&(u.hostname.endsWith('.infinitepay.io')||u.hostname==='checkout.infinitepay.com.br')&&!u.username&&!u.password)return u.href}catch{}return null}
 // Service media and descriptions come from the same published catalogue managed in the Central.
 function syncServiceCards(){
- const s=svc();const isPackage=Number(s?.visits)===4;$('bookingPlateField').hidden=!isPackage;$('bookingPlate').required=isPackage;$('bookingPlate').disabled=!isPackage;
+ const s=svc();const isPackage=Number(s?.visits)>1;$('bookingPlateField').hidden=!isPackage;$('bookingPlate').required=isPackage;$('bookingPlate').disabled=!isPackage;
  for(const [id,x] of cardNodes){const selected=id===service.value;x.input.checked=selected;x.label.classList.toggle('is-selected',selected)}
  const detail=s?catalog.get(s.id):null,box=$('bookingIncludes'),copy=$('bookingServiceDetails');
  box.hidden=!detail?.description;copy.textContent=detail?.description||'';box.open=false;
@@ -37,7 +37,7 @@ function renderServiceCards(){
  const list=$('bookingServiceCards');list.replaceChildren();cardNodes.clear();
  for(const s of services){
   const label=el('label',undefined,'booking-service-option'),input=el('input');input.type='radio';input.name='booking_service_choice';input.value=s.id;
-  const content=el('span',undefined,'booking-service-copy');content.append(el('strong',s.title,'booking-service-title'),el('span',money(s.price_cents),'booking-service-price'),el('small',s.visits===4?'4 atendimentos':'1 atendimento','booking-service-visits'));
+  const content=el('span',undefined,'booking-service-copy');content.append(el('strong',s.title,'booking-service-title'),el('span',money(s.price_cents),'booking-service-price'),el('small',s.visits>1?s.visits+' atendimentos':'1 atendimento','booking-service-visits'));
   const media=el('span',undefined,'booking-service-image');media.hidden=true;
   const mark=el('span',undefined,'booking-service-mark');mark.setAttribute('aria-hidden','true');
   label.append(input,media,content,mark);list.append(label);cardNodes.set(s.id,{label,input,media});
@@ -109,11 +109,11 @@ function updateSummary(){
 function showError(m){error.textContent=m||''}
 function drawDates(){
  const s=svc();if(!s)return;selected=Array.from({length:s.visits},()=>({day:'',slot:null}));
- dates.replaceChildren();$('bookingServiceInfo').textContent=s.visits===4?'Selecione quatro datas diferentes dentro de um período de até 30 dias. O valor do pacote é pago uma única vez.':'Atendimento individual com duração reservada de 2h30.';
+ dates.replaceChildren();$('bookingServiceInfo').textContent=s.visits===4?'Selecione uma data em cada uma de quatro semanas consecutivas, de segunda a domingo. Pagamento único.':s.visits===2?'Escolha duas datas com 15 dias de intervalo. Pagamento único de R$ 125.':'Atendimento individual com duração reservada de 2h30.';
  for(let n=0;n<s.visits;n++){
   const card=el('div',undefined,'booking-day');
-  const title=el('strong',s.visits===4?'Atendimento '+(n+1):'Data e horário');
-  const input=el('input');input.type='date';input.min=today;input.max=datePlus(today,60);input.required=true;input.setAttribute('aria-label',s.visits===4?'Data do atendimento '+(n+1):'Data do atendimento');
+  const title=el('strong',s.visits>1?'Atendimento '+(n+1):'Data e horário');
+  const input=el('input');input.type='date';input.min=today;input.max=datePlus(today,60);input.required=true;input.setAttribute('aria-label',s.visits>1?'Data do atendimento '+(n+1):'Data do atendimento');
   const slots=el('div',undefined,'slot-picker');slots.append(el('p','Escolha uma data para consultar horários.','agenda-help'));
   card.append(title,input,slots);dates.append(card);
   input.addEventListener('change',async()=>{
@@ -154,8 +154,9 @@ form.addEventListener('submit',async e=>{
  if(refCode&&!window.AutoSpaClub?.get()){showError('Entre na conta do Club para registrar a indicação antes de pagar.');$('clubBookingBanner').scrollIntoView({behavior:'smooth'});return}
  if(selected.length!==s.visits||selected.some(x=>!x.day||!Number.isInteger(x.slot))){showError('Selecione todos os dias e horários.');return}
  if(new Set(selected.map(x=>x.day)).size!==s.visits){showError('Escolha dias diferentes para o pacote.');return}
+ const days=selected.map(x=>x.day).sort(),stamp=x=>Date.parse(x+'T00:00:00Z'),week=x=>stamp(x)-((new Date(stamp(x)).getUTCDay()+6)%7)*86400000;if(s.visits===2&&stamp(days[1])-stamp(days[0])!==15*86400000){showError('As duas datas precisam ter 15 dias de intervalo.');return}if(s.visits===4&&(new Set(days.map(week)).size!==4||week(days[3])-week(days[0])!==21*86400000)){showError('Escolha uma data em cada uma de quatro semanas consecutivas.');return}
  if($('headlightCheck').checked&&(!offerAvailable||offerDeadline<=performance.now())){updateOfferClock();showError('O prazo da oferta de faróis terminou. Confira o novo total antes de continuar.');return}
- const useAddon=selectedAddOn();const f=new FormData(form),data={service_id:s.id,expected_cents:Number(s.price_cents)+addonAmount(),headlight_addon:useAddon,referral_code:validRef&&s.visits===4?refCode:null,quote_id:useAddon?offerQuoteId:null,slots:selected,customer_name:String(f.get('customer_name')).trim(),phone:String(f.get('phone')),vehicle:String(f.get('vehicle')).trim(),plate:String(f.get('plate')||'').trim().toUpperCase()};
+ const useAddon=selectedAddOn();const f=new FormData(form),data={service_id:s.id,expected_cents:Number(s.price_cents)+addonAmount(),headlight_addon:useAddon,referral_code:validRef&&s.visits>1?refCode:null,quote_id:useAddon?offerQuoteId:null,slots:selected,customer_name:String(f.get('customer_name')).trim(),phone:String(f.get('phone')),vehicle:String(f.get('vehicle')).trim(),plate:String(f.get('plate')||'').trim().toUpperCase()};
  const sig=JSON.stringify(data);
  if(attempt&&attemptSig!==sig){showError('Já existe uma tentativa de reserva. Consulte seu status antes de criar outra.');return}
  if(!attempt)attempt={id:crypto.randomUUID(),token:crypto.randomUUID()};attemptSig=sig;
