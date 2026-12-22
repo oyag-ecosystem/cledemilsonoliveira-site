@@ -30,7 +30,7 @@ function storageClear(){try{sessionStorage.removeItem('aspa-booking')}catch{}}
 function safeLink(v){try{const u=new URL(v);if(u.protocol==='https:'&&(u.hostname.endsWith('.infinitepay.io')||u.hostname==='checkout.infinitepay.com.br')&&!u.username&&!u.password)return u.href}catch{}return null}
 // Service media and descriptions come from the same published catalogue managed in the Central.
 function syncServiceCards(){
- const s=svc();const isPackage=Number(s?.visits)>1;syncGuestEmail();$('bookingPlateField').hidden=!isPackage;$('bookingPlate').required=isPackage;$('bookingPlate').disabled=!isPackage;
+ const s=svc();const isPackage=Number(s?.visits)>1;syncGuestEmail();$('bookingLoyaltyPromo').hidden=!(Number(s?.visits)===4&&String(s?.title||'').toLowerCase().trim()==='pacote mensal');$('bookingPlateField').hidden=!isPackage;$('bookingPlate').required=isPackage;$('bookingPlate').disabled=!isPackage;
  for(const [id,x] of cardNodes){const selected=id===service.value;x.input.checked=selected;x.label.classList.toggle('is-selected',selected)}
  const detail=s?catalog.get(s.id):null,box=$('bookingIncludes'),copy=$('bookingServiceDetails');
  box.hidden=!detail?.description;copy.textContent=detail?.description||'';box.open=false;
