@@ -35,14 +35,21 @@ function renderSalesHero(s){
  $('salesHeroPrice').hidden=false;
  const saving=monthlySaving(s);$('salesSavings').hidden=!saving;if(saving){$('salesRegularPrice').textContent=money(Number(standaloneCleaning().price_cents)*4);$('salesSavingsAmount').textContent='Economize '+money(saving)}
  $('salesPrimary').innerHTML='';$('salesPrimary').append(document.createTextNode(monthly?'Quero meu pacote mensal':fortnight?'Quero meu pacote quinzenal':'Quero reservar meu serviço'),el('span','→'));$('salesPrimary').lastChild.setAttribute('aria-hidden','true');$('salesPrimary').href='#escolher-servico';
- $('bookingLoyaltyPromo').hidden=!monthlyOffer();
+ const monthlyPlan=monthlyOffer();$('bookingLoyaltyPromo').hidden=!monthlyPlan;
+ $('monthlyUpgrade').hidden=!monthlyPlan||monthly;
+ $('monthlyUpgradePrice').textContent=monthlyPlan?'4 limpezas · '+money(Number(monthlyPlan.price_cents))+' · pagamento único':'';
  const polish=services.find(x=>titleIs(x,'polimento e cristalização',1));$('salesVoucherValue').hidden=!polish;if(polish)$('salesVoucherPrice').textContent=money(Number(polish.price_cents));
  $('salesCheckoutHeading').hidden=false;$('salesFaq').hidden=false;
 }
 for(const cta of document.querySelectorAll('[data-sales-cta]'))cta.addEventListener('click',e=>{
  e.preventDefault();const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;const behavior=reduced?'auto':'smooth';
  if(form.hidden){const target=$('agendaReturn').hidden?$('agendaUnavailable'):$('agendaReturn');target.scrollIntoView({behavior,block:'center'});return}
- if(attempt){$('checkReservation').scrollIntoView({behavior,block:'center'});return}
+ if(busy)return;
+ if(attempt){$('checkReservation').scrollIntoView({behavior,block:'center'});showError('Consulte sua reserva em andamento antes de mudar de pacote.');return}
+ if(cta.dataset.salesCta==='monthly'){
+  const plan=monthlyOffer();if(!plan)return;
+  if(service.value!==plan.id){service.value=plan.id;service.dispatchEvent(new Event('change'))}
+ }
  if(cta.dataset.salesCta==='featured'&&featuredService&&service.value!==featuredService.id){service.value=featuredService.id;service.dispatchEvent(new Event('change'))}
  $('escolher-servico').scrollIntoView({behavior,block:'start'});
 });
@@ -186,11 +193,12 @@ async function verifyReturn(){
 }
 $('retryVerify').addEventListener('click',verifyReturn);
 $('checkReservation').addEventListener('click',check);
-service.addEventListener('change',()=>{showError('');syncServiceCards();drawDates();syncOffer()});
+service.addEventListener('change',()=>{showError('');const chosen=svc();if(chosen)renderSalesHero(chosen);syncServiceCards();drawDates();syncOffer()});
 form.addEventListener('submit',async e=>{
  e.preventDefault();if(busy)return;const s=svc();if(!s)return;
  if(refCode&&!validRef){showError('Link de indicação indisponível. Continue sem indicação.');return}
  let clubToken;try{clubToken=await window.AutoSpaClub?.restore()}catch(e){showError('Não foi possível confirmar sua sessão. Tente novamente.');return}if(busy)return;
+ if(svc()?.id!==s.id){showError('Você mudou o serviço. Confira o novo pedido e os horários antes de continuar.');return}
  syncGuestEmail();if(s.visits>1&&!clubToken&&!$('bookingEmail').checkValidity()){$('bookingEmail').reportValidity();return}
  if(selected.length!==s.visits||selected.some(x=>!x.day||!Number.isInteger(x.slot))){showError('Selecione todos os dias e horários.');return}
  if(new Set(selected.map(x=>x.day)).size!==s.visits){showError('Escolha dias diferentes para o pacote.');return}
