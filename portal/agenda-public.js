@@ -7,7 +7,8 @@ const fmt=d=>d.split('-').reverse().join('/');
 function datePlus(day,n){const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
 function el(t,v,c){const n=document.createElement(t);if(v!==undefined)n.textContent=v;if(c)n.className=c;return n}
 async function call(action,data={}){
- const clubToken=action==='reserve'?window.AutoSpaClub?.get():null;
+ const clubToken=action==='reserve'?await window.AutoSpaClub?.restore():null;
+ if(action==='reserve'&&data.referral_code&&!clubToken)throw Error('Entre na conta do Club para registrar a indicação.');
  const r=await fetch(endpoint,{method:'POST',headers:{apikey:key,'Content-Type':'application/json',...(clubToken?{Authorization:'Bearer '+clubToken}:{})},body:JSON.stringify({action,...data}),cache:'no-store'});
  const b=await r.json().catch(()=>({}));if(r.status===401&&clubToken){window.AutoSpaClub.clear();setupClubBanner()}if(!r.ok)throw Error(b.error||'Não foi possível consultar a agenda.');return b;
 }
@@ -21,6 +22,7 @@ const svc=()=>services.find(s=>s.id===service.value);
 let referralName=null;
 function setupClubBanner(){const link=$('clubBookingLogin'),message=$('clubBookingMessage');if(params.has('retorno')){$('clubBookingBanner').hidden=true;return}const logged=!!window.AutoSpaClub?.get();link.href='/auto-spa/club/?return=booking'+(validRef?'&ref='+encodeURIComponent(refCode):'');link.textContent=logged?'Minha conta Club':'Entrar no Auto Spa Club';$('clubBookingRemove').hidden=!refCode;if(refCode){message.textContent=validRef?(referralName?'Indicado por '+referralName+'. ':'Indicação recebida. ')+(logged?'Seu pacote ficará vinculado à conta. O indicador acompanha seu primeiro nome e o status da indicação; não recebe seus contatos ou dados de pagamento.':'Entre na sua conta antes de contratar o pacote mensal ou quinzenal para registrar a indicação.'):'Link de indicação inválido. Retire a indicação para continuar.'}else message.textContent=logged?'Conta Club conectada. Seus novos agendamentos serão vinculados automaticamente.':'Entre na sua conta para acompanhar suas limpezas e indicações, ou continue sem conta.'}
 setupClubBanner();
+window.AutoSpaClub?.restore().then(setupClubBanner).catch(()=>{});
 if(validRef&&!params.has('retorno'))window.AutoSpaClub.api('club_referral_lookup',{code:refCode},false).then(r=>{if(r.valid){referralName=r.name;setupClubBanner()}}).catch(()=>{});
 function storageGet(){try{return JSON.parse(sessionStorage.getItem('aspa-booking')||'null')}catch{return null}}
 function storageSet(v){try{sessionStorage.setItem('aspa-booking',JSON.stringify(v))}catch{}}
@@ -151,7 +153,8 @@ service.addEventListener('change',()=>{showError('');syncServiceCards();drawDate
 form.addEventListener('submit',async e=>{
  e.preventDefault();if(busy)return;const s=svc();if(!s)return;
  if(refCode&&!validRef){showError('Link de indicação inválido. Retire a indicação para continuar.');return}
- if(refCode&&!window.AutoSpaClub?.get()){showError('Entre na conta do Club para registrar a indicação antes de pagar.');$('clubBookingBanner').scrollIntoView({behavior:'smooth'});return}
+ let clubToken;try{clubToken=await window.AutoSpaClub?.restore()}catch(e){showError('Não foi possível confirmar sua sessão. Tente novamente.');return}if(busy)return;
+ if(refCode&&!clubToken){showError('Entre na conta do Club para registrar a indicação antes de pagar.');$('clubBookingBanner').scrollIntoView({behavior:'smooth'});return}
  if(selected.length!==s.visits||selected.some(x=>!x.day||!Number.isInteger(x.slot))){showError('Selecione todos os dias e horários.');return}
  if(new Set(selected.map(x=>x.day)).size!==s.visits){showError('Escolha dias diferentes para o pacote.');return}
  const days=selected.map(x=>x.day).sort(),stamp=x=>Date.parse(x+'T00:00:00Z'),week=x=>stamp(x)-((new Date(stamp(x)).getUTCDay()+6)%7)*86400000;if(s.visits===2&&stamp(days[1])-stamp(days[0])!==15*86400000){showError('As duas datas precisam ter 15 dias de intervalo.');return}if(s.visits===4&&(new Set(days.map(week)).size!==4||week(days[3])-week(days[0])!==21*86400000)){showError('Escolha uma data em cada uma de quatro semanas consecutivas.');return}
