@@ -33,15 +33,16 @@ async function club(action:string,data:Record<string,unknown>,actor:string){
  if(!r.ok)throw new ApiError(b.code==="P0001"&&typeof b.message==="string"?b.message:"Não foi possível concluir a operação do Club.",b.code==="P0001"?409:503);
  return b;
 }
-async function clubUser(req:Request){
+async function clubIdentity(req:Request){
  const auth=req.headers.get("Authorization")||"";
  if(!/^Bearer [A-Za-z0-9_.-]+$/.test(auth))throw new ApiError("Entre na sua conta do Club.",401);
  const r=await jsonFetch(base+"/auth/v1/user",{headers:{apikey:pubKey,Authorization:auth}});
  if(!r.ok)throw new ApiError("Entre novamente na sua conta do Club.",401);
  const u=await r.json();
  if(!uuid(u.id)||u.is_anonymous===true||!u.email_confirmed_at||!u.email)throw new ApiError("Confirme seu e-mail para usar o Club.",403);
- return u.id;
+ return {id:u.id,email:u.email};
 }
+async function clubUser(req:Request){return (await clubIdentity(req)).id}
 async function authorized(req:Request){
  const auth=req.headers.get("Authorization")||"";
  if(!/^Bearer [A-Za-z0-9_.-]+$/.test(auth))throw new ApiError("Entre novamente na Central.",401);
@@ -147,12 +148,13 @@ Deno.serve(async req=>{
    return send(await r.json());
   }
   if(["club_dashboard","club_book_bonus","club_cancel_bonus","club_profile"].includes(action)){
-   const member=await clubUser(req);
+   const identity=await clubIdentity(req),member=identity.id;
    const op=action.slice(5);
    if(op==="book_bonus"&&!uuid(body.id))throw new ApiError("Reserva inválida.");
    if(op==="profile"&&body.pix_key&&!uuid(body.pix_key))throw new ApiError("Use uma chave Pix aleatória válida.");
    if(op==="cancel_bonus"&&!uuid(body.id))throw new ApiError("Reserva inválida.");
    const data=op==="book_bonus"?{id:body.id,day:body.day,slot:body.slot,customer_name:body.customer_name,phone:phone(body.phone),vehicle:body.vehicle}:op==="cancel_bonus"?{id:body.id}:op==="profile"?{display_name:body.display_name,username:body.username,mode:body.mode,pix_key:body.pix_key||null,consent:body.consent===true}:{};
+   if(op==="dashboard"){const claim=await rpc("claim",{email:identity.email},member,"co_aspa_guest_booking");return send({...await club(op,data,member),guest_claim:claim});}
    return send(await club(op,data,member));
   }
   if(action==="config"){
@@ -175,8 +177,7 @@ Deno.serve(async req=>{
    const data={id:body.id,token:body.token,service_id:body.service_id,expected_cents:body.expected_cents,headlight_addon:body.headlight_addon===true,quote_id:body.headlight_addon===true?body.quote_id:null,slots:body.slots,customer_name:body.customer_name,phone:phone(body.phone),vehicle:body.vehicle,plate:body.plate||null,fingerprint:await fingerprint(req)};
    const hasAccount=!!req.headers.get("Authorization");
    if(body.referral_code!=null&&!refValid(body.referral_code))throw new ApiError("Link de indicação inválido.");
-   if(body.referral_code&&!hasAccount)throw new ApiError("Entre na conta do Club para registrar a indicação.",401);
-   const r=hasAccount?await club("reserve",{...data,referral_code:body.referral_code||null},await clubUser(req)):await rpc("reserve",data,null,"co_aspa_booking_plate"),o=r.order;
+   const r=hasAccount?await club("reserve",{...data,referral_code:body.referral_code||null},await clubUser(req)):(body.guest_email!=null||body.referral_code?await rpc("reserve",{...data,email:body.guest_email,referral_code:body.referral_code||null},null,"co_aspa_guest_booking"):await rpc("reserve",data,null,"co_aspa_booking_plate")),o=r.order;
    if(o.state!=="hold"||new Date(o.checkout_expires).getTime()<=Date.now())throw new ApiError("Esta reserva expirou. Escolha outro horário.",409);
    if(o.checkout_url)return send({id:o.id,expires:o.checkout_expires,url:checkoutUrl(o.checkout_url)});
    if(!r.created)throw new ApiError("A cobrança está sendo preparada. Confira o status da reserva antes de tentar novamente.",409);
