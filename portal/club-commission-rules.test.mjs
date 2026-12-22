@@ -12,3 +12,13 @@ test('reject self referral, duplicate and unverified',()=>{
  const rows=[member(1),member(1),member(2),{...member(3),verified:false},{...member(4),memberId:'partner'}];
  assert.equal(calculateGroups(rows,'renewal').remaining.length,2);
 });
+
+test('reject groups spanning partners',()=>{
+ assert.throws(()=>calculateGroups([member(1),member(2),member(3),{...member(4),referrerId:'other'}],'initial'),/Mixed referrers/);
+});
+test('multiple groups and carryover',()=>{
+ const result=calculateGroups(Array.from({length:9},(_,i)=>member(i)),'initial');
+ assert.equal(result.groups.length,2);
+ assert.equal(result.amountCents,20000);
+ assert.equal(result.remaining.length,1);
+});
