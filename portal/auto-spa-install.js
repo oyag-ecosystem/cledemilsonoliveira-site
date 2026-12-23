@@ -5,6 +5,7 @@
  function update(){
   const opened=standalone();
   document.documentElement.classList.toggle('aspa-standalone',opened);
+  document.documentElement.classList.toggle('aspa-app-entry',opened||new URLSearchParams(location.search).get('app')==='1');
   for(const node of document.querySelectorAll('[data-aspa-install]'))node.hidden=opened||justInstalled;
   for(const node of document.querySelectorAll('[data-aspa-installed]'))node.hidden=!(opened||justInstalled);
   for(const node of document.querySelectorAll('[data-aspa-native]'))node.hidden=!deferred||opened||justInstalled;
@@ -37,3 +38,4 @@
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
+

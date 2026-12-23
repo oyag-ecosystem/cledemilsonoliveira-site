@@ -1,11 +1,11 @@
 'use strict';
 // Network-only for live pages and APIs: never cache accounts, bookings,
 // confirmation links, payment details, credentials or responses.
-const CACHE='auto-spa-pwa-public-v1';
+const CACHE='auto-spa-pwa-public-v2';
 const OFFLINE='/auto-spa/app/offline.html';
-const PUBLIC=[OFFLINE,'/auto-spa/app/icons/icon-192.png'];
+const PUBLIC=[OFFLINE,'/auto-spa/app/icons/emblema-v2-192.png'];
 self.addEventListener('install',event=>{
- event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(PUBLIC)).then(()=>self.skipWaiting()));
+ event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(PUBLIC.map(url=>new Request(url,{cache:"reload"})))).then(()=>self.skipWaiting()));
 });
 self.addEventListener('activate',event=>{
  event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('auto-spa-pwa-public-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
@@ -20,3 +20,4 @@ self.addEventListener('fetch',event=>{
   event.respondWith(caches.match(request).then(cached=>cached||fetch(request)));
  }
 });
+
