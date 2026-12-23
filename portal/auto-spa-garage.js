@@ -24,18 +24,23 @@
   const next=upcoming[0];setText('aspaGarageTitle',partner?'Minha Garagem · Parceiro':'Minha Garagem');
   setText('aspaGarageName',d.profile?.display_name?'Olá, '+d.profile.display_name+'!':'Seu espaço de cuidados e benefícios.');
   $('aspaNextCard').hidden=partner&&!next;
+  $('aspaProfileSetup').hidden=Boolean(d.profile?.username);$('aspaPartnerBalanceCard').hidden=!partner;
+  setText('aspaPartnerBalance',partner?$('clubPartnerAvailable').textContent:'');
   setText('aspaNextTitle',next?date(next.day)+' · '+slotLabel(next.slot):'Nenhum horário próximo');
   setText('aspaNextDetails',next?[next.service,next.vehicle,next.plate].filter(Boolean).join(' · '):'Agende o próximo cuidado com seu veículo ou acompanhe suas reservas no histórico.');
-  $('aspaNextAction').href=next?'#aspaHistory':'/auto-spa/agendar/';$('aspaNextAction').textContent=next?'Consultar meus agendamentos':'Agendar horário';
+  $('aspaNextAction').href=next?'#aspaHistory':'#aspaBookingPanel';$('aspaNextAction').textContent=next?'Consultar meus agendamentos':'Agendar horário';
   const list=$('aspaVehiclesList');list.replaceChildren();
   for(const v of vehicles.values()){const article=document.createElement('article'),name=document.createElement('strong'),plate=document.createElement('span');name.textContent=v.label;plate.textContent=v.plate?'Placa '+v.plate:'Placa não informada';article.append(name,plate);list.append(article)}
   $('aspaNoVehicles').hidden=vehicles.size>0;$('aspaVehicles').hidden=partner&&vehicles.size===0;
   $('aspaPartnerAction').hidden=!partner;$('aspaCustomerAction').hidden=partner;$('aspaMarketingAction').hidden=!partner;
+  window.AutoSpaNavigation?.render(d);
  }
  function reset(){
   document.body.classList.remove('aspa-account-active');if(!$('aspaGarage'))return;
-  $('aspaGarage').hidden=true;$('aspaAppNav').hidden=true;$('aspaVehiclesList').replaceChildren();
-  for(const id of ['aspaGarageName','aspaNextTitle','aspaNextDetails'])setText(id,'');
+  window.AutoSpaNavigation?.reset();
+  $('aspaGarage').hidden=true;$('aspaAppNav').hidden=true;$('aspaProfileSetup').hidden=true;$('aspaPartnerBalanceCard').hidden=true;$('aspaVehiclesList').replaceChildren();
+  for(const id of ['aspaGarageName','aspaNextTitle','aspaNextDetails','aspaPartnerBalance'])setText(id,'');
  }
  window.AutoSpaGarage=Object.freeze({render,reset});
 })();
+

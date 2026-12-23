@@ -10,3 +10,119 @@
 .aspa-app-icon{box-shadow:none;filter:drop-shadow(0 0 12px #36c4dd42)}
 .aspa-entry-emblem{display:none;width:116px;height:116px;object-fit:contain;margin:0 auto 18px;border-radius:50%}
 .aspa-app-entry .aspa-entry-emblem{display:block}
+
+
+/* Minha Garagem: one task-oriented screen at a time, using the existing Club modules. */
+.club-page .club-main{max-width:1050px;padding-bottom:35px}
+.club-page .club-auth{margin:26px auto 14px;max-width:460px;padding:clamp(20px,4vw,32px);background:linear-gradient(145deg,#152a37,#101b25);border-color:#345365;box-shadow:0 12px 38px #0003}
+.club-page .club-auth .aspa-entry-emblem{display:block;width:104px;height:104px;margin:0 auto 15px}
+.club-page .club-auth>div:first-of-type{text-align:center}
+.club-page .club-auth .aspa-auth-kicker{font-size:10px;font-weight:800;letter-spacing:.15em;color:#83dce9;margin:0 0 10px}
+.club-page .club-auth h2{font-size:29px;letter-spacing:-.035em}
+.club-page .club-auth form{gap:12px;margin-top:20px}
+.club-page .club-auth form>.btn{min-height:47px;justify-content:center;font-weight:750}
+.club-page .club-auth .club-status:empty{min-height:0;margin:0}
+.aspa-guest-extras,.aspa-rules-disclosure{max-width:760px;margin:15px auto}
+.aspa-guest-book{display:flex;justify-content:space-between;gap:10px;align-items:center;background:#131f2a;border:1px solid #304959;border-radius:13px;padding:14px 16px}
+.aspa-guest-book p{font-size:14px;color:#bfd0db;margin:0}
+.aspa-guest-book .btn{font-size:13px;flex:none}
+.aspa-guest-details,.aspa-rules-disclosure,.aspa-profile-details{border:1px solid #344b5b;border-radius:14px;background:#101c26;padding:15px 17px;color:#e5f3fa;margin:15px 0}
+.aspa-guest-details>summary,.aspa-rules-disclosure>summary,.aspa-profile-details>summary{font-weight:700;cursor:pointer;line-height:1.5;color:#d7edf6}
+.aspa-guest-details .club-hero{margin:16px 0}
+.aspa-guest-details .club-hero h1{font-size:clamp(30px,4vw,45px)}
+.aspa-guest-details .club-loyalty-promo{margin-top:12px}
+.aspa-rules-disclosure{margin:15px auto 30px}
+.aspa-rules-disclosure .club-rules{margin:14px 0 0;padding:16px 0 0;border-top:1px solid #314959}
+.aspa-account-active .aspa-rules-disclosure{max-width:none}
+.aspa-account-active .aspa-rules-disclosure>summary{display:none}
+.aspa-dashboard-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:19px 0 12px}
+.aspa-dashboard-label{font-size:13px;color:#a8c3d2;font-weight:650}
+.club-page .aspa-app-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:0 0 20px;padding:6px;background:#12222f;border:1px solid #314d60;border-radius:14px}
+.club-page .aspa-app-nav a{display:flex;justify-content:center;align-items:center;gap:7px;border-radius:10px;min-width:0;min-height:45px;color:#b6cbd8;padding:9px 7px;font-size:13px;font-weight:650;text-decoration:none;text-align:center;line-height:1.2}
+.club-page .aspa-app-nav a>span{font-size:20px;line-height:1;color:#74d9e7}
+.club-page .aspa-app-nav a>strong{font-size:inherit;overflow-wrap:anywhere}
+.club-page .aspa-app-nav a[aria-current="page"]{background:#254655;color:#ecfbff;box-shadow:inset 0 0 0 1px #5b9eac69}
+.club-page .aspa-app-nav a[aria-current="page"]>span{color:#b0f8ff}
+.club-page .aspa-app-nav a:hover{background:#1c3847}
+.aspa-views{min-height:240px}
+.aspa-view{display:grid;gap:14px}
+.aspa-view h2[tabindex="-1"]:focus{outline:none}
+.aspa-view-heading{margin:4px 0 4px}
+.aspa-view-heading h2{font-size:clamp(28px,4vw,38px);line-height:1.07;letter-spacing:-.04em;margin:0 0 7px;color:#eef9ff}
+.aspa-view-heading p{font-size:14px;color:#aec4d3;line-height:1.5;margin:0}
+.aspa-view>.club-panel,.aspa-view .club-profile,.aspa-view .club-partner,.aspa-view .club-history,.aspa-view .club-code,.aspa-view .club-metrics{margin:0;min-width:0}
+.club-page .aspa-garage{margin:0}
+.club-page .aspa-garage-cover{padding:22px 24px}
+.aspa-next-card{display:grid;align-items:start;gap:5px}
+.aspa-next-card .btn{justify-self:start;min-height:46px}
+.aspa-next-card p{margin:0 0 9px}
+.club-page .aspa-garage-actions{grid-template-columns:repeat(2,minmax(0,1fr));margin:14px 0 0;gap:10px}
+.club-page .aspa-garage-actions a{gap:5px;min-height:108px;padding:16px;border-color:#304c5d}
+.club-page .aspa-garage-actions a strong{font-size:15px;line-height:1.25}
+.club-page .aspa-garage-actions a small{font-size:12px;font-weight:400;color:#abc3d2;line-height:1.4}
+.club-page .aspa-garage-actions .aspa-symbol{margin-bottom:5px;font-size:25px}
+.aspa-appointment-cta{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+.aspa-appointment-cta h3{font-size:18px;margin:0 0 5px}
+.aspa-appointment-cta p,.aspa-account-actions p{font-size:14px;color:#b7ceda;margin:0;line-height:1.5}
+.aspa-appointment-cta #clubIncoming{flex:0 0 100%}
+.aspa-appointment-cta .btn{min-height:46px}
+.aspa-single-metric{grid-template-columns:1fr!important}
+.aspa-single-metric article{flex-direction:row;justify-content:space-between;align-items:center}
+.aspa-single-metric article strong{color:#8cebf6;font-size:29px}
+.aspa-view #clubCustomerMetrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+.aspa-club-tabs{display:flex;gap:7px;overflow-x:auto;max-width:100%;padding:3px 0 7px;scrollbar-width:thin}
+.aspa-club-tabs a{white-space:nowrap;padding:9px 13px;min-height:39px;display:flex;align-items:center;border:1px solid #344b5c;border-radius:9px;color:#b8d1dc;background:#12212d;font-weight:650;text-decoration:none;font-size:13px}
+.aspa-club-tabs a[aria-current="page"]{background:#1d414d;color:#b6f2fa;border-color:#66b7c6}
+.aspa-club-pane{display:grid;gap:12px;min-width:0}
+.aspa-club-pane>.club-panel,.aspa-club-pane>.club-notice,.aspa-club-pane>.club-metrics{margin:0}
+.aspa-view #aspaBonus form{display:grid;gap:10px}
+.aspa-view #clubBonusStatus:empty{display:none}
+.aspa-view .club-panel h2{font-size:21px}
+.aspa-view .club-records{max-width:100%;min-width:0}
+.aspa-view .club-record p{overflow-wrap:anywhere}
+.aspa-account-actions h3{font-size:17px;margin:0 0 5px}
+.aspa-account-actions .btn{margin-top:12px;border-color:#926568;color:#f7ced0}
+.aspa-profile-details{margin:0}
+.aspa-profile-details #financialScale{margin:14px 0 0;padding:18px}
+.aspa-account-active .footer{display:none}
+@media(max-width:720px){
+ .club-page .club-main{padding-inline:14px}
+ .club-page .club-auth{margin-top:18px;padding:22px 18px}
+ .club-page .club-auth .aspa-entry-emblem{width:94px;height:94px}
+ .aspa-guest-book{flex-direction:column;align-items:stretch;text-align:center}
+ .aspa-guest-book .btn{justify-content:center}
+ .aspa-account-active .club-main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+ .club-page .aspa-app-nav{position:fixed;left:0;right:0;bottom:0;z-index:80;margin:0;border:0;border-top:1px solid #34515f;border-radius:0;gap:3px;padding:6px max(6px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));background:#101e28}
+ .club-page .aspa-app-nav a{display:grid;justify-items:center;align-content:center;gap:5px;padding:7px 2px;min-height:53px;font-size:10px;white-space:nowrap}
+ .club-page .aspa-app-nav a>span{font-size:20px}
+ .aspa-dashboard-toolbar{margin:9px 0 14px}
+ .aspa-dashboard-label{font-size:12px}
+ .aspa-view{gap:11px}
+ .club-page .aspa-garage-cover{padding:18px}
+ .club-page .aspa-garage-actions a{padding:12px;min-height:96px}
+ .club-page .aspa-garage-actions a strong{font-size:14px}
+ .club-page .aspa-garage-actions a small{font-size:12px}
+ .aspa-view #clubCustomerMetrics{gap:7px;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .aspa-view #clubCustomerMetrics article{padding:10px 8px;gap:7px}
+ .aspa-view #clubCustomerMetrics article span{font-size:11px;line-height:1.3}
+ .aspa-view #clubCustomerMetrics article strong{font-size:23px}
+ .aspa-appointment-cta{align-items:stretch;flex-direction:column}
+ .aspa-appointment-cta>.btn{justify-content:center}
+ .aspa-view .club-panel{padding:16px}
+ .aspa-view-heading h2{font-size:29px}
+ .aspa-club-tabs a{font-size:12px;padding:8px 10px}
+ .aspa-view .club-profile-grid{grid-template-columns:1fr}
+ .aspa-single-metric article{padding:14px}
+ .aspa-single-metric article span{font-size:13px}
+ .aspa-profile-details #financialScale{padding:12px}
+}
+@media(max-width:340px){.club-page .aspa-app-nav a{font-size:9px}.club-page .aspa-view #clubCustomerMetrics{grid-template-columns:1fr}.club-page .aspa-garage-actions a>small{font-size:11px}}
+.aspa-home-setup{display:flex;justify-content:space-between;align-items:center;gap:13px;margin:12px 0;background:linear-gradient(110deg,#163542,#13222f);border-color:#477180}
+.aspa-home-setup h3{font-size:16px;margin:0 0 5px}
+.aspa-home-setup p{font-size:13px;color:#bed0dc;line-height:1.5;margin:0}
+.aspa-home-setup .btn{flex:none}
+.aspa-profile-legal{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;margin-top:18px;color:#9dd5e4}
+.aspa-profile-legal a{text-decoration:underline;color:inherit}
+@media(max-width:720px){.aspa-home-setup{flex-direction:column;align-items:stretch}.aspa-home-setup .btn{justify-content:center}}
+.aspa-back-to-garage{display:none!important}
+.aspa-standalone .aspa-back-to-garage{display:inline-flex!important;margin:14px 0 0;align-items:center;gap:7px;border-color:#426c79;color:#a0e7f0}
