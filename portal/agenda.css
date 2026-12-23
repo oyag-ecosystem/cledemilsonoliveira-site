@@ -32,3 +32,6 @@
   .agenda-booking-page .nav-inner{gap:8px;padding-inline:14px}
   .agenda-booking-page .brand-text small{font-size:8px}
 }
+
+/* Status of the order's customer account, separate from payment/referral. */
+.portal-admin .agenda-account-status{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;border:1px solid currentColor;border-radius:6px;padding:3px 8px;margin:6px 0;max-width:100%;line-height:1.4}.portal-admin .agenda-account-status::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}.portal-admin .agenda-account-status.is-linked{color:#88dfb6;background:#143026}.portal-admin .agenda-account-status.is-unlinked{color:#efce85;background:#342b1a}.portal-admin .agenda-account-status.is-unknown{color:#acbecd;background:#202a34}
